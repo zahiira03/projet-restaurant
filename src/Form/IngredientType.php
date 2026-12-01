@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Form;
+
+use App\Enum\UniteReference;
+use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class IngredientType extends AbstractType
+{
+    public function buildForm(FormBuilderInterface $builder, array $options): void
+    {
+        $uniteVerrouillee = $options['unite_verrouillee'];
+        $builder
+            ->add('nom', TextType::class, [
+                'label' => 'Nom de l’ingrédient',
+                'constraints' => [
+                    new Assert\NotBlank(message: 'Saisissez un nom.'),
+                    new Assert\Length(max: 150, maxMessage: 'Le nom doit contenir au maximum {{ limit }} caractères.'),
+                ],
+            ])
+            ->add('uniteReference', EnumType::class, [
+                'class' => UniteReference::class,
+                'label' => 'Unité de référence',
+                'choices' => $uniteVerrouillee === null ? UniteReference::cases() : [$uniteVerrouillee],
+                'choice_label' => static fn (UniteReference $unite): string => match ($unite) {
+                    UniteReference::G => 'Gramme (g)',
+                    UniteReference::ML => 'Millilitre (ml)',
+                    UniteReference::PIECE => 'Pièce',
+                },
+                'placeholder' => $uniteVerrouillee === null ? 'Choisir une unité' : false,
+                'required' => $uniteVerrouillee === null,
+                'help' => $uniteVerrouillee === null ? null : 'Unité verrouillée. '.$options['raison_verrouillage'],
+                'invalid_message' => $uniteVerrouillee === null ? 'Sélectionnez une unité valide.' : 'Cette unité ne peut pas être modifiée. '.$options['raison_verrouillage'],
+                'constraints' => $uniteVerrouillee === null ? [new Assert\NotNull(message: 'Sélectionnez une unité.')] : [],
+            ]);
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefaults([
+            'unite_verrouillee' => null,
+            'raison_verrouillage' => null,
+            'csrf_protection' => true,
+            'csrf_token_id' => 'admin_ingredient',
+        ]);
+        $resolver->setAllowedTypes('unite_verrouillee', ['null', UniteReference::class]);
+        $resolver->setAllowedTypes('raison_verrouillage', ['null', 'string']);
+    }
+}

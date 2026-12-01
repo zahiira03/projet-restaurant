@@ -33,6 +33,16 @@ class ArticleStock
         return $this->nom;
     }
 
+    public function renommer(string $nom): void
+    {
+        $this->nom = $nom;
+    }
+
+    public function changerUniteReference(UniteReference $unite): void
+    {
+        $this->uniteReference = $unite;
+    }
+
     public function getType(): TypeArticleStock
     {
         return $this->type;

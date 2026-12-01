@@ -1,0 +1,57 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ titre }} · Gestion du restaurant{% endblock %}
+{% block javascripts %}{% endblock %}
+
+{% block stylesheets %}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root { color-scheme: light; font: 16px/1.55 system-ui, sans-serif; color: #232921; background: #f6f7f3; }
+        body { margin: 0; }
+        a { color: #20543b; }
+        :focus-visible { outline: 3px solid #30885d; outline-offset: 3px; }
+        .admin-nav { background: #fff; border-bottom: 1px solid #dbe2d8; }
+        .admin-nav > div, .admin-content { max-width: 68rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 3rem); }
+        .admin-nav > div, .page-header, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+        .admin-nav a[aria-current="page"] { font-weight: 700; }
+        .page-header { justify-content: space-between; margin: 1rem 0; }
+        h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.25rem); line-height: 1.2; }
+        .panel { background: #fff; border: 1px solid #dbe2d8; border-radius: .75rem; overflow: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: .85rem 1rem; border-bottom: 1px solid #e3e8df; }
+        thead { background: #eff3ed; }
+        tbody tr:last-child td { border: 0; }
+        .button { display: inline-block; background: #20543b; color: #fff; padding: .55rem .95rem; border: 0; border-radius: .4rem; text-decoration: none; font: inherit; font-weight: 650; cursor: pointer; }
+        .form-panel { max-width: 34rem; padding: 1.25rem; }
+        .field { margin-bottom: 1rem; }
+        .field label { display: block; font-weight: 650; margin-bottom: .35rem; }
+        .field input, .field select { display: block; width: 100%; box-sizing: border-box; padding: .55rem .65rem; border: 1px solid #69766a; border-radius: .35rem; font: inherit; background: #fff; color: inherit; }
+        .field p { margin: .35rem 0; color: #475649; }
+        .form-panel ul { color: #9d241f; padding-left: 1.25rem; margin: .35rem 0; }
+        .flash { padding: .75rem 1rem; background: #e4f3e7; border-radius: .4rem; }
+        .collection { margin: 1.35rem 0; padding: 1rem; border: 1px solid #dbe2d8; border-radius: .4rem; }
+        .collection legend { font-weight: 650; }
+        .collection-line { margin-bottom: .85rem; padding: .8rem; background: #f6f7f3; border-radius: .4rem; }
+        .secondary { background: #fff; color: #20543b; border: 1px solid #69766a; }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <nav class="admin-nav" aria-label="Navigation du back-office">
+        <div>
+            <strong>Gestion du restaurant</strong>
+            {% for section, libelle in {
+                ingredients: 'Ingrédients', plats: 'Plats', preparations: 'Préparations',
+                menus: 'Menus fixes', fournisseurs: 'Fournisseurs', achats: 'Achats'
+            } %}
+                <a href="{{ path('admin_' ~ section ~ '_liste') }}"{% if app.current_route starts with ('admin_' ~ section ~ '_') %} aria-current="page"{% endif %}>{{ libelle }}</a>
+            {% endfor %}
+        </div>
+    </nav>
+    <main class="admin-content">
+        {% for message in app.flashes('success') %}
+            <p class="flash" role="status">{{ message }}</p>
+        {% endfor %}
+        {% block contenu %}{% endblock %}
+    </main>
+{% endblock %}
