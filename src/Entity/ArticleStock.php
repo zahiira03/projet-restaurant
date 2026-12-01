@@ -58,6 +58,15 @@ class ArticleStock
         return $this->coutMoyenPondere;
     }
 
+    public function actualiserCoutMoyenPondere(string $cout): void
+    {
+        if (!preg_match('/\A\d{1,8}(?:\.\d{1,6})?\z/', $cout)) {
+            throw new \InvalidArgumentException('Le coût moyen pondéré dépasse la précision autorisée.');
+        }
+
+        $this->coutMoyenPondere = $cout;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

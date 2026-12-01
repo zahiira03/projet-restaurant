@@ -1,8 +1,8 @@
 # Décisions métier
 
-**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration.
+**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats du niveau 2 est disponible en console.
 
-**Fonctionnement cible.** Les règles transactionnelles de disponibilité, de réception, de fabrication, de service, d’annulation et d’inventaire, ainsi que les calculs de coût et de répartition du prix, restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
+**Fonctionnement cible.** Les règles transactionnelles de disponibilité, de fabrication, de service, d’annulation et d’inventaire, ainsi que le calcul du coût matière au service et la répartition du prix, restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
 
 ### 1 décembre 2026 — Achats et stock
 
@@ -43,3 +43,16 @@
 - Les quantités jetées sont enregistrées comme pertes. Si la bolognaise est annulée après préparation et avant le service, l’application enregistre une perte uniquement pour les quantités jetées qui n’ont pas encore été débitées. Chaque mouvement de perte indique son motif, par exemple une casse, une péremption ou une erreur en cuisine. Une quantité déjà déduite du stock ne peut pas être déduite une seconde fois.
 - L’inventaire compare le stock théorique au stock réellement compté. L’application conserve les deux quantités par article au moment du comptage. À la validation, l’application ajoute au solde courant l’écart calculé au comptage (`quantité comptée − stock théorique au comptage`). Les mouvements intervenus depuis le comptage sont préservés. Une ligne d’inventaire produit au plus un mouvement d’ajustement, lorsque son écart est non nul. Par exemple, avec 5 000 g de farine en stock théorique et 4 900 g réellement comptés, l’ajustement est de −100 g. Le coût matière des plats déjà servis reste inchangé.
 - Une sortie est bloquée si elle ferait passer le stock sous zéro. Le disponible, calculé en soustrayant les réservations actives du stock enregistré, peut toutefois devenir négatif après un inventaire. Par exemple, s’il reste 200 g de pâtes cuites et que 250 g sont déjà réservés, le disponible est de −50 g. L’application signale le manque, donne la priorité à la réservation existante et laisse les nouvelles demandes concernées en attente jusqu’à ce qu’un réapprovisionnement ou une fabrication couvre les besoins.
+
+## Niveau 2
+
+### Réception des achats
+
+- Un achat déjà livré peut passer directement de **Brouillon** à **Réceptionné**.
+- Un achat passé auprès d’un fournisseur peut passer de **Commandé** à **Réceptionné** à la livraison.
+- Dans les deux parcours, le stock augmente uniquement à la confirmation de la réception.
+- La confirmation se fait en console pour un achat existant, avec au moins une ligne et une date de réception au plus tôt à la date d’achat. Un achat annulé est refusé. Relancer la commande sur un achat déjà réceptionné conserve aussi sa date, son stock et son coût moyen.
+- Seules les unités compatibles sont admises : kg vers g, L vers ml, et g, ml ou pièce vers la même unité. Les quantités doivent être strictement positives, avec au plus trois décimales, et rester représentables après conversion. Le montant de la ligne est positif ou nul, avec au plus deux décimales.
+- La réception verrouille l’achat, puis les articles concernés dans l’ordre croissant de leurs identifiants. Le statut, la date, les mouvements et les coûts moyens sont enregistrés dans une même transaction. Toute erreur annule l’ensemble de la réception.
+- Chaque entrée est valorisée au montant de sa ligne divisé par sa quantité convertie. Le coût moyen pondéré est calculé par article en additionnant la valeur du stock restant et les montants de toutes ses lignes reçues, puis en divisant par la quantité totale après réception. Les coûts unitaires sont arrondis à six décimales. Si le stock restant est nul, seule la nouvelle réception détermine le coût moyen.
+- Si le stock restant est positif sans coût moyen renseigné, sa valeur est reconstruite à partir des quantités signées et des coûts unitaires des mouvements. La réception est refusée si un coût de mouvement manque, si la valeur reconstruite est négative ou si le solde de stock est négatif.
