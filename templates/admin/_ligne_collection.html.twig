@@ -1,0 +1,7 @@
+<div class="collection-line" data-ligne data-index="{{ ligne.vars.name }}">
+    {{ form_errors(ligne) }}
+    {% for champ in ligne %}
+        {{ form_row(champ, {row_attr: {class: 'field'}}) }}
+    {% endfor %}
+    <button type="button" class="button secondary" data-retirer>Retirer cette ligne</button>
+</div>

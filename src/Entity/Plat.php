@@ -28,9 +28,17 @@ class Plat
             throw new \InvalidArgumentException('Un plat doit avoir une recette par portion.');
         }
 
+        $this->modifierCarte($nom, $prixCarte);
+    }
+
+    public function modifierCarte(string $nom, string $prixCarte): void
+    {
         if (!preg_match('/\A\d{1,8}(?:\.\d{1,2})?\z/', $prixCarte)) {
             throw new \InvalidArgumentException('Le prix doit être positif ou nul avec au plus deux décimales.');
         }
+
+        $this->nom = $nom;
+        $this->prixCarte = $prixCarte;
     }
 
     public function getNom(): string

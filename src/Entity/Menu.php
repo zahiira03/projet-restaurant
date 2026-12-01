@@ -28,6 +28,13 @@ class Menu
         Plat $premierPlat,
         int $quantite = 1,
     ) {
+        $this->modifierCarte($nom, $prixMenu);
+        $this->composition = new ArrayCollection();
+        $this->ajouterPlat($premierPlat, $quantite);
+    }
+
+    public function modifierCarte(string $nom, string $prixMenu): void
+    {
         if (trim($nom) === '') {
             throw new \InvalidArgumentException('Le nom du menu est obligatoire.');
         }
@@ -36,8 +43,13 @@ class Menu
             throw new \InvalidArgumentException('Le prix doit être positif ou nul avec au plus deux décimales.');
         }
 
-        $this->composition = new ArrayCollection();
-        $this->ajouterPlat($premierPlat, $quantite);
+        $this->nom = $nom;
+        $this->prixMenu = $prixMenu;
+    }
+
+    public function retirerPlat(CompositionMenu $ligne): void
+    {
+        $this->composition->removeElement($ligne);
     }
 
     public function ajouterPlat(Plat $plat, int $quantite = 1): CompositionMenu
