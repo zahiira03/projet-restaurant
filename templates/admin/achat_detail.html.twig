@@ -1,25 +1,25 @@
 {% extends 'admin/layout.html.twig' %}
 
 {% block contenu %}
-    <div class="page-header"><h1>{{ titre }}</h1><a href="{{ path('admin_achats_liste') }}">Retour aux achats</a></div>
+    <div class="page-header"><h1>{{ titre }}</h1><a class="button secondary" href="{{ path('admin_achats_liste') }}">Retour aux achats</a></div>
     <dl>
         <dt>Fournisseur</dt><dd>{{ achat.fournisseur.nom }}</dd>
         <dt>Date d’achat</dt><dd>{{ achat.dateAchat|date('d/m/Y') }}</dd>
-        <dt>Statut</dt><dd>{{ achat.statut.libelle }}</dd>
+        <dt>Statut</dt><dd><span class="status-badge" data-status="{{ achat.statut.value|lower }}">{{ achat.statut.libelle }}</span></dd>
         {% if achat.dateReception %}
             <dt>Date de réception</dt><dd>{{ achat.dateReception|date('d/m/Y') }}</dd>
         {% endif %}
     </dl>
     <div class="panel">
         <table>
-            <thead><tr><th scope="col">Ingrédient</th><th scope="col">Quantité</th><th scope="col">Unité d’achat</th><th scope="col">Montant</th></tr></thead>
+            <thead><tr><th scope="col">Ingrédient</th><th scope="col" class="numeric">Quantité</th><th scope="col">Unité d’achat</th><th scope="col" class="numeric">Montant</th></tr></thead>
             <tbody>
                 {% for ligne in achat.lignes %}
                     <tr>
                         <td>{{ ligne.article.nom }}</td>
-                        <td>{{ ligne.quantiteAchetee }}</td>
-                        <td>{{ ligne.uniteAchat.value }}</td>
-                        <td>{{ ligne.montantAchat }} DH</td>
+                        <td class="numeric">{{ ligne.quantiteAchetee|replace({'.': ','}) }}</td>
+                        <td>{{ ligne.uniteAchat.value == 'PIECE' ? 'pièce' : ligne.uniteAchat.value|lower }}</td>
+                        <td class="numeric"><strong>{{ ligne.montantAchat|replace({'.': ','}) }} DH</strong></td>
                     </tr>
                 {% endfor %}
             </tbody>
