@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\StatutCommande;
+use App\Enum\StatutLigneCommande;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -54,6 +55,21 @@ class Commande
     public function getLignes(): array
     {
         return array_values($this->lignes->toArray());
+    }
+
+    public function marquerValidee(): void
+    {
+        if ($this->statut !== StatutCommande::BROUILLON || $this->lignes->isEmpty()) {
+            throw new \LogicException('Seule une commande en brouillon avec des lignes peut être validée.');
+        }
+
+        foreach ($this->lignes as $ligne) {
+            if ($ligne->getStatut() !== StatutLigneCommande::VALIDEE) {
+                throw new \LogicException('Toutes les lignes doivent être validées.');
+            }
+        }
+
+        $this->statut = StatutCommande::VALIDEE;
     }
 
     public function getId(): ?int

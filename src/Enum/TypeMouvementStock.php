@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enum;
+
+enum TypeMouvementStock: string
+{
+    case ENTREE_ACHAT = 'ENTREE_ACHAT';
+    case CONSOMMATION_FABRICATION = 'CONSOMMATION_FABRICATION';
+    case PRODUCTION_FABRICATION = 'PRODUCTION_FABRICATION';
+    case AJUSTEMENT_INVENTAIRE = 'AJUSTEMENT_INVENTAIRE';
+    case SORTIE_SERVICE = 'SORTIE_SERVICE';
+    case PERTE = 'PERTE';
+}

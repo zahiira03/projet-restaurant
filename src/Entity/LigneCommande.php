@@ -70,6 +70,16 @@ class LigneCommande
         return array_values($this->platsCommandes->toArray());
     }
 
+    public function marquerValidee(): void
+    {
+        if (!in_array($this->statut, [StatutLigneCommande::BROUILLON, StatutLigneCommande::EN_ATTENTE_FABRICATION], true) || $this->platsCommandes->isEmpty()) {
+            throw new \LogicException('Une ligne en attente ou en brouillon doit contenir des portions pour être validée.');
+        }
+
+        $this->statut = StatutLigneCommande::VALIDEE;
+        $this->statutCuisine = StatutCuisine::A_PREPARER;
+    }
+
     public function getId(): ?int
     {
         return $this->id;
