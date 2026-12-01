@@ -20,9 +20,17 @@ class Fournisseur
         #[ORM\Column(length: 255)]
         private string $contact,
     ) {
+        $this->modifierCoordonnees($nom, $contact);
+    }
+
+    public function modifierCoordonnees(string $nom, string $contact): void
+    {
         if (trim($nom) === '' || trim($contact) === '') {
             throw new \InvalidArgumentException('Le nom et le contact du fournisseur sont obligatoires.');
         }
+
+        $this->nom = $nom;
+        $this->contact = $contact;
     }
 
     public function getId(): ?int

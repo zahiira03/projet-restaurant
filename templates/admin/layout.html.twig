@@ -41,7 +41,8 @@
         <div>
             <strong>Gestion du restaurant</strong>
             {% for section, libelle in {
-                ingredients: 'Ingrédients', plats: 'Plats', preparations: 'Préparations'
+                ingredients: 'Ingrédients', plats: 'Plats', preparations: 'Préparations',
+                menus: 'Menus fixes', fournisseurs: 'Fournisseurs', achats: 'Achats'
             } %}
                 <a href="{{ path('admin_' ~ section ~ '_liste') }}"{% if app.current_route starts with ('admin_' ~ section ~ '_') %} aria-current="page"{% endif %}>{{ libelle }}</a>
             {% endfor %}
