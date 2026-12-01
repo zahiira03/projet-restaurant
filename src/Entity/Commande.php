@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Enum\StatutCommande;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+class Commande
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $dateCreation;
+
+    #[ORM\Column(length: 10, enumType: StatutCommande::class)]
+    private StatutCommande $statut = StatutCommande::BROUILLON;
+
+    /** @var Collection<int, LigneCommande> */
+    #[ORM\OneToMany(targetEntity: LigneCommande::class, mappedBy: 'commande', cascade: ['persist'], orphanRemoval: true)]
+    private Collection $lignes;
+
+    public function __construct(
+        #[ORM\Column]
+        private int $numeroTable,
+        #[ORM\ManyToOne(targetEntity: Utilisateur::class)]
+        #[ORM\JoinColumn(nullable: false)]
+        private Utilisateur $saisiePar,
+    ) {
+        if ($numeroTable < 1) {
+            throw new \InvalidArgumentException('Le numéro de table doit être positif.');
+        }
+
+        $this->dateCreation = new \DateTimeImmutable();
+        $this->lignes = new ArrayCollection();
+    }
+
+    public function ajouterLigne(string $prixFacture, ?Plat $plat = null, ?Menu $menu = null): LigneCommande
+    {
+        $ligne = new LigneCommande($this, $prixFacture, $plat, $menu);
+        $this->lignes->add($ligne);
+
+        return $ligne;
+    }
+
+    /** @return list<LigneCommande> */
+    public function getLignes(): array
+    {
+        return array_values($this->lignes->toArray());
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getNumeroTable(): int
+    {
+        return $this->numeroTable;
+    }
+
+    public function getDateCreation(): \DateTimeImmutable
+    {
+        return $this->dateCreation;
+    }
+
+    public function getStatut(): StatutCommande
+    {
+        return $this->statut;
+    }
+
+    public function getSaisiePar(): Utilisateur
+    {
+        return $this->saisiePar;
+    }
+}
