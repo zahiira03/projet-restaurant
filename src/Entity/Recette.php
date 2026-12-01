@@ -36,11 +36,25 @@ class Recette
             throw new \InvalidArgumentException('La recette de fabrication doit produire une préparation.');
         }
 
-        if ($rendementPrevu !== null && (!preg_match('/\A\d{1,9}(?:\.\d{1,3})?\z/', $rendementPrevu) || (float) $rendementPrevu <= 0)) {
-            throw new \InvalidArgumentException('Le rendement doit être strictement positif avec au plus trois décimales.');
+        if ($rendementPrevu !== null) {
+            $this->modifierRendement($rendementPrevu);
         }
 
         $this->lignes = new ArrayCollection();
+    }
+
+    public function modifierRendement(string $rendement): void
+    {
+        if ($this->articleProduit === null || !preg_match('/\A(?=.*[1-9])\d{1,9}(?:\.\d{1,3})?\z/', $rendement)) {
+            throw new \InvalidArgumentException('Le rendement doit être strictement positif avec au plus trois décimales.');
+        }
+
+        $this->rendementPrevu = $rendement;
+    }
+
+    public function retirerComposant(LigneRecette $ligne): void
+    {
+        $this->lignes->removeElement($ligne);
     }
 
     public function ajouterComposant(ArticleStock $article, string $quantite): LigneRecette

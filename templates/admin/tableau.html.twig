@@ -1,0 +1,28 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <div class="page-header">
+        <h1>{{ titre }}</h1>
+        <a class="button" href="{{ path(creation) }}">Ajouter</a>
+    </div>
+    <div class="panel">
+        <table>
+            <thead>
+                <tr>
+                    {% for titreColonne in colonnes %}<th scope="col">{{ titreColonne }}</th>{% endfor %}
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ligne in lignes %}
+                    <tr>
+                        {% for cellule in ligne.cellules %}<td>{{ cellule }}</td>{% endfor %}
+                        <td><a href="{{ ligne.url }}">{{ ligne.action|default('Modifier') }}</a></td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="{{ colonnes|length + 1 }}">Aucun élément enregistré.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

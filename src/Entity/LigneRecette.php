@@ -25,9 +25,16 @@ class LigneRecette
         #[ORM\Column(type: 'decimal', precision: 12, scale: 3)]
         private string $quantite,
     ) {
-        if (!preg_match('/\A\d{1,9}(?:\.\d{1,3})?\z/', $quantite) || (float) $quantite <= 0) {
+        $this->modifierQuantite($quantite);
+    }
+
+    public function modifierQuantite(string $quantite): void
+    {
+        if (!preg_match('/\A(?=.*[1-9])\d{1,9}(?:\.\d{1,3})?\z/', $quantite)) {
             throw new \InvalidArgumentException('La quantité doit être strictement positive avec au plus trois décimales.');
         }
+
+        $this->quantite = $quantite;
     }
 
     public function getRecette(): Recette
