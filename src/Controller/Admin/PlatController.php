@@ -22,12 +22,12 @@ final class PlatController extends GestionController
         $lignes = [];
         foreach ($this->em->getRepository(Plat::class)->findBy([], ['nom' => 'ASC']) as $plat) {
             $lignes[] = [
-                'cellules' => [$plat->getNom(), $plat->getPrixCarte().' DH'],
+                'cellules' => [$plat->getNom(), $plat->getPrixCarte().' DH', $plat->getCategorie()?->getNom() ?? 'Sans catégorie'],
                 'url' => $this->generateUrl('admin_plats_modifier', ['id' => $plat->getId()]),
             ];
         }
 
-        return $this->tableau('Plats', 'admin_plats_nouveau', ['Nom', 'Prix'], $lignes);
+        return $this->tableau('Plats', 'admin_plats_nouveau', ['Nom', 'Prix', 'Catégorie'], $lignes);
     }
 
     #[Route('/nouveau', name: 'nouveau', methods: ['GET', 'POST'])]

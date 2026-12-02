@@ -27,6 +27,7 @@ final class ComposantRecetteType extends AbstractType
                         ? 'preparations'
                         : (string) ($article->getCategorie()?->getId() ?? 'sans-categorie'),
                     'data-libelle-categorie' => $article->getCategorie()?->getNom() ?? '',
+                    'data-unite' => $article->getUniteReference()->value,
                     'data-nom' => $article->getNom(),
                 ],
                 'choice_label' => static fn (ArticleStock $article): string => $article->getNom().' ('.$article->getUniteReference()->value.')',

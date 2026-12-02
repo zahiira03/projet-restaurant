@@ -1,0 +1,9 @@
+{% import 'components/_icons.html.twig' as ui %}
+<div class="utilisateurs-stats">
+    {% for indicateur in [{icon: 'utilisateurs', label: 'Total utilisateurs', valeur: totalComptes}, {icon: 'actif', label: 'Comptes actifs', valeur: comptesActifs}] %}
+        <div class="panel utilisateur-stat">
+            <span class="utilisateur-stat-icone">{{ ui.icone(indicateur.icon) }}</span>
+            <div>{{ indicateur.label }}<strong>{{ indicateur.valeur }}</strong></div>
+        </div>
+    {% endfor %}
+</div>

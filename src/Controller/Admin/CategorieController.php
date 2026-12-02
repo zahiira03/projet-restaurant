@@ -6,6 +6,8 @@ namespace App\Controller\Admin;
 
 use App\Entity\CategorieIngredient;
 use App\Entity\CategoriePlat;
+use App\Entity\ArticleStock;
+use App\Entity\Plat;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormError;
@@ -22,7 +24,12 @@ final class CategorieController extends GestionController
     #[Route('', name: 'admin_categories_liste', methods: ['GET'])]
     public function liste(string $type): Response
     {
-        return $this->render('admin/categories.html.twig', [
+        $article = $type === 'plats' ? Plat::class : ArticleStock::class;
+        $comptages = $this->em->createQueryBuilder()->select('IDENTITY(a.categorie) AS categorie, COUNT(a.id) AS total')
+            ->from($article, 'a')->where('a.categorie IS NOT NULL')->groupBy('a.categorie')->getQuery()->getArrayResult();
+
+        return $this->render('admin/categories/index.html.twig', [
+            'comptages' => array_column($comptages, 'total', 'categorie'),
             'titre' => $type === 'plats' ? 'Catégories de plats' : "Catégories d'ingrédients",
             'type' => $type,
             'categories' => $this->em->getRepository($this->classe($type))->findBy([], ['nom' => 'ASC']),
@@ -62,7 +69,7 @@ final class CategorieController extends GestionController
             $form->get('nom')->addError(new FormError('Ce nom de catégorie est déjà utilisé.'));
         }
 
-        return $this->render('admin/categories.html.twig', [
+        return $this->render('admin/categories/index.html.twig', [
             'titre' => $categorie === null ? 'Ajouter une catégorie' : 'Renommer la catégorie',
             'type' => $type,
             'form' => $form,

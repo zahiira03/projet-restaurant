@@ -1,0 +1,77 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% import 'components/_icons.html.twig' as ui %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/filtres-categories.js') }}" defer></script>
+    <script src="{{ asset('scripts/collections-gestion.js') }}" defer></script>
+{% endblock %}
+
+{% block contenu %}
+    <div class="page-header">
+        <div><h1>{{ titre }}</h1><p class="gestion-aide">Renseignez les informations et enregistrez vos modifications.</p></div>
+        <a class="button secondary" href="{{ path(retour) }}">{{ ui.icone('retour') }} Retour</a>
+    </div>
+    <div class="panel form-panel">
+        {% if unite is not null %}<p>Unité de référence du produit <strong>{{ unite }}</strong></p>{% endif %}
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+        {{ form_errors(form) }}
+        <section class="gestion-champs" aria-labelledby="titre-informations">
+            <h2 id="titre-informations">Informations générales</h2>
+            <div class="gestion-grille-formulaire">
+                {% for champ in form|filter(champ => champ.vars.prototype is not defined and 'hidden' not in champ.vars.block_prefixes) %}
+                    {{ form_row(champ, {row_attr: {class: 'field'}}) }}
+                {% endfor %}
+            </div>
+        </section>
+        {% for champ in form|filter(champ => champ.vars.prototype is defined) %}
+                {% set recette = champ.vars.name == 'composants' %}
+                <fieldset class="collection" data-collection{% if champ.vars.name == 'composants' %} data-filtrage-categories{% endif %}>
+                    <legend>{{ champ.vars.label }}</legend>
+                    {% if champ.vars.name == 'composants' %}
+                        <div class="recette-filtres">
+                            <label>Catégorie de composant
+                                <select data-categorie-composant>
+                                    <option value="">Toutes</option>
+                                    <option value="sans-categorie">Ingrédients sans catégorie</option>
+                                    <option value="preparations">Préparations maison</option>
+                                </select>
+                            </label>
+                            <label>Rechercher un composant
+                                <input type="search" data-recherche-composant>
+                            </label>
+                        </div>
+                    {% endif %}
+                    {{ form_errors(champ) }}
+                    {% if recette %}
+                        <div class="gestion-composants">
+                            <table>
+                                <thead><tr><th scope="col">Composant</th><th scope="col">Quantité</th><th scope="col">Unité</th><th scope="col">Action</th></tr></thead>
+                                <tbody data-lignes>
+                                    {% for ligne in champ %}
+                                        {% include 'admin/shared/_ligne_composant.html.twig' with {ligne: ligne} only %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <template>{% include 'admin/shared/_ligne_composant.html.twig' with {ligne: champ.vars.prototype} only %}</template>
+                    {% else %}
+                        <div data-lignes>
+                            {% for ligne in champ %}
+                                {% include 'admin/shared/_ligne_collection.html.twig' with {ligne: ligne} only %}
+                            {% endfor %}
+                        </div>
+                        <template>{% include 'admin/shared/_ligne_collection.html.twig' with {ligne: champ.vars.prototype} only %}</template>
+                    {% endif %}
+                    <button type="button" class="button secondary" data-ajouter>{{ ui.icone('plus') }} {{ recette ? 'Ajouter un composant' : 'Ajouter une ligne' }}</button>
+                </fieldset>
+                {% do champ.setRendered %}
+        {% endfor %}
+        <div class="actions gestion-validation">
+            <a class="button secondary" href="{{ path(retour) }}">Annuler</a>
+            <button class="button" type="submit">{{ ui.icone('enregistrer') }} Enregistrer</button>
+        </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

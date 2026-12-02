@@ -1,0 +1,38 @@
+{% import 'components/_icons.html.twig' as ui %}
+<div class="utilisateurs-table">
+    <table>
+        <thead><tr><th scope="col">Nom</th><th scope="col">Adresse e-mail</th><th scope="col">Rôle</th><th scope="col">Statut</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+        {% for compte in resultats.comptes %}
+            <tr>
+                <td><span class="utilisateur-identite"><span class="utilisateur-avatar" aria-hidden="true">{{ compte.nom|trim|split(' ')|filter(mot => mot is not empty)|slice(0, 2)|map(mot => mot|slice(0, 1))|join|upper }}</span>{{ compte.nom }}</span></td>
+                <td class="utilisateur-email">{{ compte.userIdentifier ?: '—' }}</td>
+                <td><span class="utilisateur-badge" data-role="{{ compte.role.value }}">{{ roles[compte.role.value] }}</span></td>
+                <td><span class="utilisateur-badge utilisateur-statut" data-actif="{{ compte.estActif() ? 'oui' : 'non' }}">{{ compte.estActif() ? 'Actif' : 'Inactif' }}</span></td>
+                <td>
+                    {% if compte.estActif() and compte.role.value in ['SERVEUR', 'CUISINE'] %}
+                        <button type="button" class="button secondary utilisateur-actions-bouton" aria-label="Actions pour {{ compte.nom }}" aria-expanded="false" aria-controls="actions-compte-{{ compte.id }}" data-actions>
+                            {{ ui.icone('points') }}
+                        </button>
+                        <div class="utilisateur-actions" id="actions-compte-{{ compte.id }}" popover="manual">
+                            {% for action in [
+                                {route: 'desactiver', token: 'desactiver_employe_', icon: 'inactif', label: 'Désactiver'},
+                                {route: 'reinitialiser', token: 'reinitialiser_employe_', icon: 'cle', label: 'Réinitialiser le mot de passe'}
+                            ] %}
+                                <form method="post" action="{{ path('admin_utilisateurs_' ~ action.route, {id: compte.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token(action.token ~ compte.id) }}">
+                                    <button type="submit" data-confirmer="{{ action.label }} pour {{ compte.nom }} ?">{{ ui.icone(action.icon) }} {{ action.label }}</button>
+                                </form>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <span aria-label="Aucune action disponible">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5">Aucun utilisateur trouvé.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

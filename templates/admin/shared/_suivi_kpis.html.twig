@@ -1,0 +1,9 @@
+{% import 'components/_icons.html.twig' as ui %}
+<div class="gestion-stats suivi-kpis">
+    {% for kpi in kpis %}
+        <div class="panel gestion-stat">
+            <span class="suivi-{{ kpi[3]|default('neutre') }}">{{ ui.icone(kpi[2]) }}</span>
+            <div>{{ kpi[0] }}<strong>{{ kpi[1] }}</strong></div>
+        </div>
+    {% endfor %}
+</div>

@@ -39,7 +39,7 @@ final class AchatController extends GestionController
             throw $this->createNotFoundException('Achat introuvable.');
         }
 
-        return $this->render('admin/achat_detail.html.twig', ['titre' => 'Achat n° '.$id, 'achat' => $achat]);
+        return $this->render('admin/achats/detail.html.twig', ['titre' => 'Achat n° '.$id, 'achat' => $achat]);
     }
 
     #[Route('/nouveau', name: 'nouveau', methods: ['GET', 'POST'])]

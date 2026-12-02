@@ -18,7 +18,7 @@ abstract class GestionController extends AbstractController
 
     protected function tableau(string $titre, string $creation, array $colonnes, array $lignes): Response
     {
-        return $this->render('admin/tableau.html.twig', compact('titre', 'creation', 'colonnes', 'lignes'));
+        return $this->render('admin/shared/tableau.html.twig', compact('titre', 'creation', 'colonnes', 'lignes'));
     }
 
     protected function saisir(Request $request, FormInterface $form, string $titre, string $retour, callable $enregistrer, ?string $unite = null): Response
@@ -30,6 +30,6 @@ abstract class GestionController extends AbstractController
             return $this->redirectToRoute($retour, status: Response::HTTP_SEE_OTHER);
         }
 
-        return $this->render('admin/saisie.html.twig', compact('titre', 'form', 'retour', 'unite'));
+        return $this->render('admin/shared/saisie.html.twig', compact('titre', 'form', 'retour', 'unite'));
     }
 }

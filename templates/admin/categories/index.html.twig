@@ -1,0 +1,33 @@
+{% extends 'layouts/admin.html.twig' %}
+
+{% import 'components/_icons.html.twig' as ui %}
+{% block stylesheets %}{{ parent() }}<link rel="stylesheet" href="{{ asset('styles/pages/gestion.css') }}">{% endblock %}
+{% block javascripts %}{{ parent() }}<script src="{{ asset('scripts/gestion.js') }}" defer></script>{% endblock %}
+{% block contenu %}
+    <div class="page-header gestion-entete">
+        <div><h1>{{ titre }}</h1><p>Organisez les éléments du catalogue par catégorie.</p></div>
+        {% if form is not defined %}
+            <a class="button" data-formulaire-modal href="{{ path('admin_categories_nouvelle', {type: type}) }}">{{ ui.icone('plus') }} Ajouter une catégorie</a>
+        {% endif %}
+    </div>
+    {% if form is defined %}
+        <div class="panel form-panel">
+            {{ form_start(form) }}
+                {{ form_errors(form) }}
+                {{ form_row(form.nom, {row_attr: {class: 'field'}, attr: {placeholder: 'Nom de la catégorie'}}) }}
+                <div class="actions gestion-validation">
+                    <a class="button secondary" href="{{ path('admin_categories_liste', {type: type}) }}">Annuler</a>
+                    <button type="submit" class="button">{{ ui.icone('enregistrer') }} Enregistrer</button>
+                </div>
+            {{ form_end(form) }}
+        </div>
+    {% else %}
+        {% set lignes = categories|map(categorie => {
+            cellules: [categorie.nom, comptages[categorie.id]|default(0)],
+            url: path('admin_categories_modifier', {type: type, id: categorie.id}),
+            action: 'Renommer'
+        }) %}
+        {% include 'admin/shared/_liste.html.twig' with {colonnes: ['Nom', 'Éléments associés'], lignes: lignes, filtres: {'Éléments associés': 1}, modale: true, icone: 'categorie', statistique: 'Catégories'} %}
+        <p><a class="button secondary" href="{{ path('admin_' ~ type ~ '_liste') }}">{{ ui.icone('retour') }} Retour à la liste</a></p>
+    {% endif %}
+{% endblock %}

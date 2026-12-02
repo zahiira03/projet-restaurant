@@ -1,0 +1,19 @@
+{% import 'components/_icons.html.twig' as ui %}
+<form method="get" action="{{ path('admin_utilisateurs') }}" class="utilisateurs-filtres">
+    <label class="utilisateurs-recherche">
+        {{ ui.icone('recherche') }}
+        <input type="search" name="q" aria-label="Rechercher un utilisateur" placeholder="Rechercher un utilisateur..." value="{{ filtres.q }}">
+    </label>
+    <select name="role" aria-label="Rôle">
+        <option value="">Tous les rôles</option>
+        {% for valeur, libelle in roles %}
+            <option value="{{ valeur }}"{% if filtres.role == valeur %} selected{% endif %}>{{ libelle }}</option>
+        {% endfor %}
+    </select>
+    <select name="statut" aria-label="Statut">
+        <option value="">Tous les statuts</option>
+        <option value="actif"{% if filtres.statut == 'actif' %} selected{% endif %}>Actif</option>
+        <option value="inactif"{% if filtres.statut == 'inactif' %} selected{% endif %}>Inactif</option>
+    </select>
+    <button class="button secondary">Filtrer</button>
+</form>

@@ -1,0 +1,33 @@
+{% extends 'layouts/admin.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/pages/gestion.css') }}">
+{% endblock %}
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/gestion.js') }}" defer></script>
+{% endblock %}
+
+{% block contenu %}
+    {% set pages = {
+        admin_ingredients_nouveau: ['Ajouter un ingrédient', 'Organisez les ingrédients et leurs unités de stock.', 'ingredients', {'Unité de référence': 1, 'Catégorie': 2}, true],
+        admin_plats_nouveau: ['Ajouter un plat', 'Gérez la carte, les prix et les recettes.', 'plats', {'Catégorie': 2}, false],
+        admin_preparations_nouveau: ['Ajouter une préparation', 'Consultez les préparations maison et leurs rendements.', 'preparations', {'Unité de référence': 1}, false],
+        admin_menus_nouveau: ['Ajouter un menu', 'Gérez les formules et les plats qui les composent.', 'menus', {'Plats distincts': 3}, false],
+        admin_fournisseurs_nouveau: ['Ajouter un fournisseur', 'Retrouvez vos fournisseurs et leurs coordonnées.', 'fournisseurs', {'Coordonnées': 2}, true],
+        admin_achats_nouveau: ['Saisir un achat', 'Suivez les achats et leur état de réception.', 'achats', {'Fournisseur': 0, 'Statut': 2, 'Date': 1}, false]
+    } %}
+    {% set page = pages[creation] %}
+    <div class="page-header gestion-entete">
+        <div><h1>{{ titre }}</h1><p>{{ page[1] }}</p></div>
+        <div class="actions">
+            {% if page[2] in ['ingredients', 'plats'] %}
+                <a class="button secondary" href="{{ path('admin_categories_liste', {type: page[2]}) }}">{{ ui.icone('categorie') }} Gérer les catégories</a>
+            {% endif %}
+            <a class="button" href="{{ path(creation) }}"{% if page[4] %} data-formulaire-modal{% endif %}>{{ ui.icone('plus') }} {{ page[0] }}</a>
+        </div>
+    </div>
+    {% include 'admin/shared/_liste.html.twig' with {colonnes: colonnes, lignes: lignes, filtres: page[3], modale: page[4], icone: page[2], statistique: titre} %}
+{% endblock %}

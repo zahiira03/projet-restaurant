@@ -1,0 +1,17 @@
+{% import 'components/_icons.html.twig' as ui %}
+<dialog id="ajouter-compte" class="utilisateur-dialogue" aria-labelledby="titre-ajouter-compte"{% if form.vars.submitted %} data-rouvrir{% endif %}>
+    <header class="utilisateurs-entete">
+        <div><h2 id="titre-ajouter-compte">Ajouter un utilisateur</h2><p>Créez un accès pour un membre de votre équipe.</p></div>
+        <button type="button" class="button secondary utilisateur-actions-bouton" aria-label="Fermer" data-fermer-compte>{{ ui.icone('fermer') }}</button>
+    </header>
+    {{ form_start(form) }}
+        {{ form_errors(form) }}
+        {% for champ in [form.nom, form.email, form.role] %}
+            {{ form_row(champ, {row_attr: {class: 'field'}}) }}
+        {% endfor %}
+        <div class="actions">
+            <button type="button" class="button secondary" data-fermer-compte>Annuler</button>
+            <button type="submit" class="button">Créer le compte</button>
+        </div>
+    {{ form_end(form) }}
+</dialog>

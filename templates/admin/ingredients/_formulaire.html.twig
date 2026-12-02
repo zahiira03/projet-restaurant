@@ -1,11 +1,14 @@
+{% import 'components/_icons.html.twig' as ui %}
 {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
     {{ form_errors(form) }}
+    <div class="gestion-grille-formulaire">
     {{ form_row(form.categorie, {row_attr: {class: 'field'}}) }}
-    {{ form_row(form.nom, {row_attr: {class: 'field'}}) }}
+    {{ form_row(form.nom, {row_attr: {class: 'field'}, attr: {placeholder: 'Ex. Farine'}}) }}
     {{ form_row(form.uniteReference, {row_attr: {class: 'field'}}) }}
     {{ form_row(form.seuilReapprovisionnement, {row_attr: {class: 'field'}}) }}
-    <div class="actions">
-        <button class="button" type="submit">Enregistrer</button>
-        <a href="{{ path('admin_ingredients_liste') }}">Annuler</a>
+    </div>
+    <div class="actions gestion-validation">
+        <a class="button secondary" href="{{ path('admin_ingredients_liste') }}">Annuler</a>
+        <button class="button" type="submit">{{ ui.icone('enregistrer') }} Enregistrer</button>
     </div>
 {{ form_end(form) }}

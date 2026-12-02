@@ -6,6 +6,7 @@ namespace App\Controller\Admin;
 
 use App\Entity\Utilisateur;
 use App\Enum\RoleUtilisateur;
+use App\Repository\UtilisateurRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,12 +26,25 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class UtilisateurController extends AbstractController
 {
     #[Route('/admin/utilisateurs', name: 'admin_utilisateurs', methods: ['GET', 'POST'])]
-    public function index(Request $request, EntityManagerInterface $em, UserPasswordHasherInterface $hasher): Response
-    {
-        $employes = $em->getRepository(Utilisateur::class)->findBy(
-            ['role' => [RoleUtilisateur::SERVEUR, RoleUtilisateur::CUISINE]],
-            ['nom' => 'ASC', 'id' => 'ASC'],
-        );
+    public function index(
+        Request $request,
+        EntityManagerInterface $em,
+        UserPasswordHasherInterface $hasher,
+        UtilisateurRepository $utilisateurs,
+    ): Response {
+        $recherche = trim($request->query->getString('q'));
+        $role = RoleUtilisateur::tryFrom($request->query->getString('role'));
+        $etat = $request->query->getString('statut');
+        $actif = match ($etat) {
+            'actif' => true,
+            'inactif' => false,
+            default => null,
+        };
+        $filtres = ['q' => $recherche, 'role' => $role?->value, 'statut' => $actif === null ? null : $etat];
+        $resultats = $utilisateurs->rechercher($recherche, $role, $actif, $request->query->getInt('page', 1));
+        $totalComptes = $utilisateurs->count();
+        $comptesActifs = $utilisateurs->count(['actif' => true]);
+
         $form = $this->createFormBuilder(null, ['csrf_token_id' => 'creer_employe'])
             ->add('nom', TextType::class, ['constraints' => [new Assert\NotBlank(), new Assert\Length(max: 150)]])
             ->add('email', EmailType::class, [
@@ -48,7 +62,7 @@ final class UtilisateurController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $email = Utilisateur::normaliserEmail($form->get('email')->getData());
-            if ($em->getRepository(Utilisateur::class)->count(['email' => $email]) > 0) {
+            if ($utilisateurs->count(['email' => $email]) > 0) {
                 $form->get('email')->addError(new FormError('Cette adresse e-mail est déjà utilisée.'));
             } else {
                 $compte = new Utilisateur($form->get('nom')->getData(), $form->get('role')->getData());
@@ -66,7 +80,7 @@ final class UtilisateurController extends AbstractController
             }
         }
 
-        return $this->render('admin/utilisateurs.html.twig', ['titre' => 'Utilisateurs', 'form' => $form, 'employes' => $employes]);
+        return $this->render('admin/utilisateurs/index.html.twig', compact('form', 'filtres', 'resultats', 'totalComptes', 'comptesActifs') + ['titre' => 'Utilisateurs']);
     }
 
     #[Route('/admin/utilisateurs/{id}/desactiver', name: 'admin_utilisateurs_desactiver', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -120,7 +134,7 @@ final class UtilisateurController extends AbstractController
 
     private function afficherMotDePasse(string $titre, string $email, #[\SensitiveParameter] string $temporaire, int $statut = Response::HTTP_OK): Response
     {
-        $response = $this->render('admin/utilisateur_cree.html.twig', compact('titre', 'email', 'temporaire'), new Response(status: $statut));
+        $response = $this->render('admin/utilisateurs/utilisateur_cree.html.twig', compact('titre', 'email', 'temporaire'), new Response(status: $statut));
         $response->setPrivate()->setMaxAge(0)->headers->addCacheControlDirective('no-store');
 
         return $response;
