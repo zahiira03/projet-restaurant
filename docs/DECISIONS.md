@@ -1,8 +1,8 @@
 # Décisions métier
 
-**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats du niveau 2 est disponible en console.
+**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats et la validation des lignes avec réservation du niveau 2 sont disponibles en console.
 
-**Fonctionnement cible.** Les règles transactionnelles de disponibilité, de fabrication, de service, d’annulation et d’inventaire, ainsi que le calcul du coût matière au service et la répartition du prix, restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
+**Fonctionnement cible.** La fabrication, le service, l’annulation, l’ajustement d’inventaire et le calcul du coût matière au service restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
 
 ### 1 décembre 2026 — Achats et stock
 
@@ -56,3 +56,10 @@
 - La réception verrouille l’achat, puis les articles concernés dans l’ordre croissant de leurs identifiants. Le statut, la date, les mouvements et les coûts moyens sont enregistrés dans une même transaction. Toute erreur annule l’ensemble de la réception.
 - Chaque entrée est valorisée au montant de sa ligne divisé par sa quantité convertie. Le coût moyen pondéré est calculé par article en additionnant la valeur du stock restant et les montants de toutes ses lignes reçues, puis en divisant par la quantité totale après réception. Les coûts unitaires sont arrondis à six décimales. Si le stock restant est nul, seule la nouvelle réception détermine le coût moyen.
 - Si le stock restant est positif sans coût moyen renseigné, sa valeur est reconstruite à partir des quantités signées et des coûts unitaires des mouvements. La réception est refusée si un coût de mouvement manque, si la valeur reconstruite est négative ou si le solde de stock est négatif.
+
+### Disponibilité et réservation des lignes
+
+- La commande console valide une ligne en brouillon, pour un plat seul ou une formule. La commande devient validée quand toutes ses lignes le sont. Une ligne déjà validée conserve ses portions et ses réservations lors d’une nouvelle confirmation.
+- Les quantités d’un même article sont regroupées par portion, puis additionnées sur toute la ligne pour le contrôle de disponibilité. Une préparation stockée est réservée comme article de stock. Ses propres composants ne sont pas réservés par la validation du plat.
+- S’il manque un composant, la ligne reste en brouillon et aucune portion ni réservation n’est créée. La mise en attente et la réévaluation après fabrication viendront avec le lot Fabrications.
+- Les éléments d’une formule sont parcourus dans l’ordre de leurs identifiants de composition. Les portions sont enregistrées dans cet ordre, qui sert à départager les restes égaux lors de la répartition du prix facturé.

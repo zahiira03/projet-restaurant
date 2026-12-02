@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service;
+
+use App\Entity\ArticleStock;
+use App\Entity\Commande;
+use App\Entity\Inventaire;
+use App\Entity\LigneCommande;
+use App\Entity\Menu;
+use App\Entity\MouvementStock;
+use App\Entity\Plat;
+use App\Entity\Recette;
+use App\Entity\ReservationStock;
+use App\Entity\Utilisateur;
+use App\Enum\RoleUtilisateur;
+use App\Enum\StatutInventaire;
+use App\Enum\StatutReservationStock;
+use App\Enum\TypeArticleStock;
+use App\Enum\TypeMouvementStock;
+use App\Enum\UniteReference;
+use App\Service\DisponibiliteStock;
+use App\Service\ValidationLigneCommande;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+
+final class ValidationLigneCommandeTest extends KernelTestCase
+{
+    private EntityManagerInterface $em;
+    private Connection $db;
+    private ValidationLigneCommande $validation;
+    private DisponibiliteStock $stock;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+        $this->db = $this->em->getConnection();
+        self::assertStringEndsWith('_test', (string) $this->db->fetchOne('SELECT DATABASE()'));
+        self::assertStringStartsWith('8.', (string) $this->db->fetchOne('SELECT VERSION()'));
+        $this->validation = self::getContainer()->get(ValidationLigneCommande::class);
+        $this->stock = self::getContainer()->get(DisponibiliteStock::class);
+        $this->db->beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->db) && $this->db->isTransactionActive()) {
+            $this->db->rollBack();
+        }
+        parent::tearDown();
+    }
+
+    public function testStockSuffisantEtSecondeValidationSansDoublon(): void
+    {
+        $pates = $this->article('Pâtes cuites', '600', TypeArticleStock::PREPARATION);
+        $plat = $this->plat('Bolognaise', '55.00', [[$pates, '200'], [$pates, '50']]);
+        $commande = $this->commande();
+        $ligne = $commande->ajouterLigne('55.00', plat: $plat);
+        $this->em->flush();
+
+        self::assertSame(600000, $this->stock->enMilliUnites($pates->getId()));
+        self::assertTrue($this->validation->valider($ligne->getId()));
+        self::assertFalse($this->validation->valider($ligne->getId()));
+        self::assertSame('VALIDEE', $this->statut($ligne));
+        self::assertSame('VALIDEE', $this->db->fetchOne('SELECT statut FROM commande WHERE id = ?', [$commande->getId()]));
+        self::assertSame(1, $this->portions($ligne));
+        self::assertSame([['article_id' => $pates->getId(), 'quantite_reservee' => '250.000', 'statut' => 'ACTIVE']], $this->reservations($ligne));
+        self::assertSame('600.000', $this->db->fetchOne('SELECT SUM(variation_quantite) FROM mouvement_stock WHERE article_id = ?', [$pates->getId()]));
+        self::assertSame(350000, $this->stock->enMilliUnites($pates->getId()));
+    }
+
+    public function testManqueDUnComposantDansLaFormuleNeReserveRien(): void
+    {
+        $pates = $this->article('Pâtes', '500');
+        $sauce = $this->article('Sauce', '220');
+        $bolognaise = $this->plat('Bolognaise', '55.00', [[$pates, '250'], [$sauce, '100']]);
+        $verrine = $this->plat('Verrine', '25.00', [[$sauce, '25']]);
+        $menu = new Menu('Formule', '70.00', $bolognaise, 2);
+        $menu->ajouterPlat($verrine);
+        $this->em->persist($menu);
+        $commande = $this->commande();
+        $ligne = $commande->ajouterLigne('70.00', menu: $menu);
+        $this->em->flush();
+
+        $this->assertRefusSansReservation($ligne, 'Sauce');
+        self::assertSame(500000, $this->stock->enMilliUnites($pates->getId()));
+        self::assertSame(220000, $this->stock->enMilliUnites($sauce->getId()));
+    }
+
+    public function testSeulesLesReservationsActivesReduisentLeDisponible(): void
+    {
+        $article = $this->article('Pâtes', '400');
+        $plat = $this->plat('Bolognaise', '55.00', [[$article, '250']]);
+        $ancienneLigne = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $anciennePortion = $ancienneLigne->ajouterPortion($plat, '55.00');
+        $this->em->persist(new ReservationStock($anciennePortion, $article, '300', StatutReservationStock::LIBEREE));
+        $premiere = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $seconde = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $this->em->flush();
+
+        self::assertSame(400000, $this->stock->enMilliUnites($article->getId()));
+        self::assertTrue($this->validation->valider($premiere->getId()));
+        self::assertSame(150000, $this->stock->enMilliUnites($article->getId()));
+        $this->assertRefusSansReservation($seconde, 'Pâtes');
+        self::assertCount(1, $this->reservations($premiere));
+    }
+
+    public function testFormuleReserveChaquePortionEtRepartitLesCentimesDansLOrdre(): void
+    {
+        $article = $this->article('Tomates', '100');
+        $verrine = $this->plat('Verrine', '25.00', [[$article, '10']]);
+        $bolognaise = $this->plat('Bolognaise', '55.00', [[$article, '20']]);
+        $menu = new Menu('Formule', '95.02', $verrine, 2);
+        $menu->ajouterPlat($bolognaise);
+        $this->em->persist($menu);
+        $ligne = $this->commande()->ajouterLigne('95.02', menu: $menu);
+        $this->em->flush();
+
+        self::assertTrue($this->validation->valider($ligne->getId()));
+        self::assertSame(['22.63', '22.62', '49.77'], $this->db->fetchFirstColumn(
+            'SELECT part_prix_facture FROM plat_commande WHERE ligne_commande_id = ? ORDER BY id', [$ligne->getId()],
+        ));
+        self::assertCount(3, $this->reservations($ligne));
+        self::assertSame(60000, $this->stock->enMilliUnites($article->getId()));
+    }
+
+    public function testFormuleSansPrixDeReferenceRepartitApartsEgales(): void
+    {
+        $article = $this->article('Sel', '1');
+        $plat = $this->plat('Portion', '0.00', [[$article, '0.001']]);
+        $menu = new Menu('Formule', '0.05', $plat, 3);
+        $this->em->persist($menu);
+        $ligne = $this->commande()->ajouterLigne('0.05', menu: $menu);
+        $this->em->flush();
+
+        self::assertTrue($this->validation->valider($ligne->getId()));
+        self::assertSame(['0.02', '0.02', '0.01'], $this->db->fetchFirstColumn(
+            'SELECT part_prix_facture FROM plat_commande WHERE ligne_commande_id = ? ORDER BY id', [$ligne->getId()],
+        ));
+        self::assertSame(997, $this->stock->enMilliUnites($article->getId()));
+    }
+
+    private function article(string $nom, string $quantite, TypeArticleStock $type = TypeArticleStock::INGREDIENT): ArticleStock
+    {
+        $article = new ArticleStock($nom, $type, UniteReference::G);
+        $date = new \DateTimeImmutable();
+        $inventaire = new Inventaire($date, StatutInventaire::VALIDE);
+        $ligne = $inventaire->ajouterLigne($article, '0', $quantite);
+        $this->em->persist($article);
+        $this->em->persist($inventaire);
+        $this->em->persist(new MouvementStock(
+            $article, $date, TypeMouvementStock::AJUSTEMENT_INVENTAIRE, $quantite, ligneInventaire: $ligne,
+        ));
+
+        return $article;
+    }
+
+    private function plat(string $nom, string $prix, array $composants): Plat
+    {
+        $recette = new Recette();
+        foreach ($composants as [$article, $quantite]) {
+            $recette->ajouterComposant($article, $quantite);
+        }
+        $plat = new Plat($nom, $prix, $recette);
+        $this->em->persist($plat);
+
+        return $plat;
+    }
+
+    private function commande(): Commande
+    {
+        $serveur = new Utilisateur('Serveur test', RoleUtilisateur::SERVEUR);
+        $commande = new Commande(91, $serveur);
+        $this->em->persist($serveur);
+        $this->em->persist($commande);
+
+        return $commande;
+    }
+
+    private function assertRefusSansReservation(LigneCommande $ligne, string $article): void
+    {
+        try {
+            $this->validation->valider($ligne->getId());
+            self::fail('La ligne aurait dû rester en brouillon.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString($article, $exception->getMessage());
+        }
+        self::assertSame('BROUILLON', $this->statut($ligne));
+        self::assertSame(0, $this->portions($ligne));
+        self::assertSame([], $this->reservations($ligne));
+    }
+
+    private function statut(LigneCommande $ligne): string
+    {
+        return $this->db->fetchOne('SELECT statut FROM ligne_commande WHERE id = ?', [$ligne->getId()]);
+    }
+
+    private function portions(LigneCommande $ligne): int
+    {
+        return (int) $this->db->fetchOne('SELECT COUNT(*) FROM plat_commande WHERE ligne_commande_id = ?', [$ligne->getId()]);
+    }
+
+    private function reservations(LigneCommande $ligne): array
+    {
+        return $this->db->fetchAllAssociative(
+            'SELECT r.article_id, r.quantite_reservee, r.statut FROM reservation_stock r
+             JOIN plat_commande p ON p.id = r.plat_commande_id WHERE p.ligne_commande_id = ? ORDER BY r.id',
+            [$ligne->getId()],
+        );
+    }
+}
