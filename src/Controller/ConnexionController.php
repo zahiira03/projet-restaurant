@@ -42,12 +42,6 @@ final class ConnexionController extends AbstractController
         });
     }
 
-    #[Route('/salle', name: 'app_salle', methods: ['GET'])]
-    public function salle(): Response
-    {
-        return $this->render('security/espace.html.twig', ['titre' => 'Salle']);
-    }
-
     #[Route('/cuisine', name: 'app_cuisine', methods: ['GET'])]
     public function cuisine(): Response
     {

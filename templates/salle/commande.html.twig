@@ -1,0 +1,56 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <div class="page-header">
+        <div>
+            <h1>{{ titre }}</h1>
+            <p>{{ {'BROUILLON': 'Brouillon', 'VALIDEE': 'Validée', 'SERVIE': 'Servie', 'ANNULEE': 'Annulée'}[commande.statut.value] }}</p>
+        </div>
+        <a class="button secondary" href="{{ path('app_salle') }}">Retour en salle</a>
+    </div>
+    {% for message in app.flashes('error') %}
+        <p class="flash" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% if form %}
+        <div class="panel form-panel">
+            {{ form_start(form) }}
+                {{ form_errors(form) }}
+                {{ form_row(form.article, {row_attr: {class: 'field'}}) }}
+                <button class="button" type="submit">Ajouter à la commande</button>
+            {{ form_end(form) }}
+        </div>
+    {% endif %}
+    <div class="panel">
+        <table class="admin-table">
+            <thead><tr><th>Article</th><th>Prix</th><th>État</th>{% if form %}<th>Action</th>{% endif %}</tr></thead>
+            <tbody>
+            {% set etats = {'BROUILLON': 'Brouillon', 'EN_ATTENTE_FABRICATION': 'Disponible après fabrication', 'VALIDEE': 'Réservée', 'SERVIE': 'Servie', 'ANNULEE': 'Annulée'} %}
+            {% for ligne in commande.lignes %}
+                <tr>
+                    <td>{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }}</td>
+                    <td>{{ ligne.prixFacture }} DH</td>
+                    <td><span class="status-badge">{{ etats[ligne.statut.value] }}</span></td>
+                    {% if form %}
+                        <td class="table-action">
+                            {% if ligne.statut.value == 'BROUILLON' %}
+                                <form method="post" action="{{ path('app_salle_retirer', {id: commande.id, ligneId: ligne.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('retirer_ligne_' ~ commande.id ~ '_' ~ ligne.id) }}">
+                                    <button type="submit" class="button secondary">Retirer</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    {% endif %}
+                </tr>
+            {% else %}
+                <tr><td colspan="{{ form ? 4 : 3 }}">Aucune ligne.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if form and commande.lignes is not empty %}
+        <form class="actions" method="post" action="{{ path('app_salle_valider', {id: commande.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('valider_commande_' ~ commande.id) }}">
+            <button class="button" type="submit">Valider la commande</button>
+        </form>
+    {% endif %}
+{% endblock %}

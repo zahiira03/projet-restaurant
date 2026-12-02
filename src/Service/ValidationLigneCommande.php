@@ -28,8 +28,18 @@ final class ValidationLigneCommande
     /** Retourne false si la ligne est déjà validée ou reste en attente. */
     public function valider(int $ligneId): bool
     {
-        return $this->em->wrapInTransaction(function () use ($ligneId): bool {
-            $ligne = $this->em->find(LigneCommande::class, $ligneId, LockMode::PESSIMISTIC_WRITE);
+        $commandeId = $this->em->getConnection()->fetchOne(
+            'SELECT commande_id FROM ligne_commande WHERE id = ?', [$ligneId],
+        );
+        if ($commandeId === false) {
+            throw new \DomainException('Ligne de commande introuvable.');
+        }
+
+        return $this->em->wrapInTransaction(function () use ($ligneId, $commandeId): bool {
+            // Le brouillon est verrouillé avant ses lignes, comme lors d'une modification en salle.
+            $commande = $this->em->find(Commande::class, (int) $commandeId, LockMode::PESSIMISTIC_WRITE);
+            $ligne = $this->em->find(LigneCommande::class, $ligneId, $commande?->getStatut() === StatutCommande::BROUILLON
+                ? LockMode::PESSIMISTIC_WRITE : LockMode::NONE);
             if ($ligne === null) {
                 throw new \DomainException('Ligne de commande introuvable.');
             }
@@ -38,8 +48,7 @@ final class ValidationLigneCommande
                 return false;
             }
 
-            $commande = $this->em->find(Commande::class, $ligne->getCommande()->getId(), LockMode::PESSIMISTIC_WRITE);
-            if ($commande->getStatut() !== StatutCommande::BROUILLON || !in_array($ligne->getStatut(), [StatutLigneCommande::BROUILLON, StatutLigneCommande::EN_ATTENTE_FABRICATION], true) || $ligne->getPlatsCommandes() !== []) {
+            if ($commande?->getStatut() !== StatutCommande::BROUILLON || !in_array($ligne->getStatut(), [StatutLigneCommande::BROUILLON, StatutLigneCommande::EN_ATTENTE_FABRICATION], true) || $ligne->getPlatsCommandes() !== []) {
                 throw new \DomainException('La validation exige une commande en brouillon et une ligne en brouillon ou en attente, sans portion déjà enregistrée.');
             }
 

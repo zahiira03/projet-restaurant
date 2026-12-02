@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Security;
 
 use App\DataFixtures\RestaurantFixtures;
+use App\Entity\Recette;
+use App\Entity\Plat;
+use App\Entity\ArticleStock;
 use App\Entity\Utilisateur;
+use App\Enum\UniteReference;
+use App\Enum\TypeArticleStock;
 use App\Enum\RoleUtilisateur;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -380,6 +385,109 @@ final class ConnexionTest extends WebTestCase
         self::assertSame('/', parse_url((string) $gerant->getResponse()->headers->get('Location'), PHP_URL_PATH));
         $gerant->request('GET', '/admin/ingredients');
         self::assertSame(200, $gerant->getResponse()->getStatusCode());
+    }
+
+    public function testSalleBrouillonPrivePuisCommandeValideePartagee(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $autre = new Utilisateur('Serveur B', RoleUtilisateur::SERVEUR);
+        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
+        $autre->activerConnexion('autre-serveur@restaurant.example', $hasher->hashPassword($autre, $this->motDePasse));
+        $em->persist($autre);
+        $em->flush();
+        $this->ouvrirEspace('serveur');
+        $this->client->submitForm('Créer le brouillon', ['form[table]' => '92']);
+        self::assertResponseStatusCodeSame(303);
+        $url = parse_url((string) $this->client->getResponse()->headers->get('Location'), PHP_URL_PATH);
+        $id = (int) basename($url);
+        $this->client->followRedirect();
+
+        $menu = $this->db->fetchOne("SELECT id FROM menu WHERE nom LIKE '%bolognaise%' ORDER BY id LIMIT 1");
+        $this->client->submitForm('Ajouter à la commande', ['form[article]' => 'menu-'.$menu]);
+        self::assertResponseRedirects($url, 303);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('main', '95.00 DH');
+        $this->client->submitForm('Retirer');
+        self::assertResponseRedirects($url, 303);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('main', 'Aucune ligne');
+
+        $plat = $this->db->fetchOne("SELECT id FROM plat WHERE nom = 'Bolognaise'");
+        $this->client->submitForm('Ajouter à la commande', ['form[article]' => 'plat-'.$plat]);
+        $this->client->followRedirect();
+        $page = $this->client->getCrawler();
+        $jeton = $page->filter('form[action="'.$url.'/valider"] input[name="_token"]')->attr('value');
+        $b = $this->sessionIndependante('autre-serveur@restaurant.example', $this->motDePasse, '/salle');
+        $b->request('GET', $url);
+        self::assertSame(403, $b->getResponse()->getStatusCode());
+        $b->request('POST', $url, ['form' => ['article' => 'plat-'.$plat]]);
+        self::assertSame(403, $b->getResponse()->getStatusCode());
+        $sessionB = $b->getSession();
+        $cleJeton = '_csrf/valider_commande_'.$id;
+        $sessionB->set($cleJeton, $this->client->getSession()->get($cleJeton));
+        $sessionB->save();
+        $b->request('POST', $url.'/valider', ['_token' => $jeton]);
+        self::assertSame(403, $b->getResponse()->getStatusCode());
+        self::assertSame('BROUILLON', $this->db->fetchOne('SELECT statut FROM commande WHERE id = ?', [$id]));
+
+        $this->client->request('POST', $url.'/valider', ['_token' => 'invalide']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('GET', $url);
+        $this->client->submitForm('Valider la commande');
+        self::assertResponseRedirects($url, 303);
+        self::assertSame('VALIDEE', $this->db->fetchOne('SELECT statut FROM commande WHERE id = ?', [$id]));
+        $b->request('GET', $url);
+        self::assertSame(200, $b->getResponse()->getStatusCode());
+        self::assertSame(0, $b->getCrawler()->selectButton('Ajouter à la commande')->count());
+    }
+
+    public function testSalleRuptureAnnuleLaValidationPuisPreparationResteEnAttente(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $ingredient = $em->find(ArticleStock::class, $this->db->fetchOne("SELECT id FROM article_stock WHERE nom = 'Pâtes sèches'"));
+        $preparation = new ArticleStock('Sauce de test', TypeArticleStock::PREPARATION, UniteReference::G);
+        $fabrication = new Recette($preparation, '300');
+        $fabrication->ajouterComposant($ingredient, '10');
+        $recette = new Recette();
+        $recette->ajouterComposant($preparation, '100');
+        $platAttente = new Plat('Plat avec sauce de test', '20', $recette);
+        foreach ([$preparation, $fabrication, $platAttente] as $objet) {
+            $em->persist($objet);
+        }
+        $em->flush();
+        $this->ouvrirEspace('serveur');
+        $this->client->submitForm('Créer le brouillon', ['form[table]' => '93']);
+        $url = parse_url((string) $this->client->getResponse()->headers->get('Location'), PHP_URL_PATH);
+        $id = (int) basename($url);
+        $disponible = $this->db->fetchOne("SELECT id FROM plat WHERE nom = 'Bolognaise'");
+        $rupture = $this->db->fetchOne("SELECT id FROM plat WHERE nom = 'Verrine de tomates'");
+
+        foreach ([$disponible, $rupture] as $plat) {
+            $this->client->request('GET', $url);
+            $this->client->submitForm('Ajouter à la commande', ['form[article]' => 'plat-'.$plat]);
+            self::assertResponseRedirects($url, 303);
+        }
+        $this->client->request('GET', $url);
+        $this->client->submitForm('Valider la commande');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('[role="alert"]', 'Stock disponible insuffisant');
+        self::assertSame(['BROUILLON', 'BROUILLON'], $this->db->fetchFirstColumn('SELECT statut FROM ligne_commande WHERE commande_id = ? ORDER BY id', [$id]));
+        self::assertSame(0, (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM reservation_stock r JOIN plat_commande p ON p.id = r.plat_commande_id
+             JOIN ligne_commande l ON l.id = p.ligne_commande_id WHERE l.commande_id = ?', [$id],
+        ));
+
+        $this->client->submit($this->client->getCrawler()->filter('tr')->reduce(
+            static fn ($ligne): bool => str_contains($ligne->text(), 'Verrine de tomates'),
+        )->selectButton('Retirer')->form());
+        $this->client->followRedirect();
+        $this->client->submitForm('Ajouter à la commande', ['form[article]' => 'plat-'.$platAttente->getId()]);
+        $this->client->followRedirect();
+        $this->client->submitForm('Valider la commande');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('main', 'Disponible après fabrication');
+        self::assertSame(['VALIDEE', 'EN_ATTENTE_FABRICATION'], $this->db->fetchFirstColumn('SELECT statut FROM ligne_commande WHERE commande_id = ? ORDER BY id', [$id]));
+        self::assertSame('BROUILLON', $this->db->fetchOne('SELECT statut FROM commande WHERE id = ?', [$id]));
     }
 
     private static function motsDePasseRefuses(): iterable

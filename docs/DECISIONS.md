@@ -111,3 +111,9 @@
 
 - Le changement après un mot de passe temporaire, la création du premier gérant et la récupération d’un gérant appliquent les mêmes contrôles avant le hachage. Le mot de passe doit contenir 12 à 72 octets et ne peut pas être composé uniquement d’espaces ou contenir un octet nul. Les règles existantes de non-réutilisation continuent de s’appliquer.
 - La liste de refus locale et versionnée couvre une sélection de mots de passe courants, dont password1234, des suites numériques et des variantes liées au restaurant. La comparaison ignore la casse ASCII et les espaces en bordure. Cette liste fonctionne hors ligne et couvre uniquement ses entrées. La recherche dans les fuites publiques via Have I Been Pwned est reportée.
+
+### Prise de commande en salle
+
+- Un serveur actif peut créer un brouillon en indiquant un numéro de table positif. Seul l’auteur consulte, modifie et valide ce brouillon. Les serveurs actifs peuvent consulter les commandes validées ou servies. Les actions de modification exigent un POST et un jeton CSRF.
+- Chaque ligne représente un plat ou un menu fixe. Le prix est repris de la carte côté serveur à l’ajout de la ligne. Seules les lignes encore en brouillon peuvent être retirées par l’auteur.
+- La validation en salle applique les règles de stock du niveau 2 aux lignes dans une même transaction. Une rupture qui empêche la validation annule les changements de cette tentative et affiche la cause. Une ligne réalisable après fabrication affiche « Disponible après fabrication ». Les autres lignes couvertes peuvent être réservées dans cette même validation et la commande reste en brouillon jusqu’à ce que toutes ses lignes soient validées.

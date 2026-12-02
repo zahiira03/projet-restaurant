@@ -51,6 +51,14 @@ class Commande
         return $ligne;
     }
 
+    public function retirerLigne(LigneCommande $ligne): void
+    {
+        if ($this->statut !== StatutCommande::BROUILLON || $ligne->getStatut() !== StatutLigneCommande::BROUILLON
+            || !$this->lignes->removeElement($ligne)) {
+            throw new \DomainException('Seule une ligne en brouillon de cette commande peut être retirée.');
+        }
+    }
+
     /** @return list<LigneCommande> */
     public function getLignes(): array
     {

@@ -1,0 +1,32 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <div class="page-header"><h1>{{ titre }}</h1></div>
+    <div class="panel form-panel">
+        <h2>Nouvelle commande</h2>
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            {{ form_row(form.table, {row_attr: {class: 'field'}}) }}
+            <button type="submit" class="button">Créer le brouillon</button>
+        {{ form_end(form) }}
+    </div>
+    {% for libelle, liste in {'Mes brouillons': brouillons, 'Commandes validées et servies': commandes} %}
+        <h2>{{ libelle }}</h2>
+        <div class="panel">
+            <table class="admin-table">
+                <thead><tr><th>Table</th><th>Commande</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for commande in liste %}
+                    <tr>
+                        <td>{{ commande.numeroTable }}</td>
+                        <td>{{ commande.id }}</td>
+                        <td class="table-action"><a class="button secondary" href="{{ path('app_salle_commande', {id: commande.id}) }}">Ouvrir</a></td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="3">Aucune commande.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endfor %}
+{% endblock %}
