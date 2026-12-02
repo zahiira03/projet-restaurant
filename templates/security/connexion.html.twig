@@ -1,0 +1,20 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <h1>{{ titre }}</h1>
+    {% if echec %}
+        <p role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez dans une minute.</p>
+    {% endif %}
+    <form method="post" action="{{ path('app_login') }}" class="form-card">
+        <div class="field">
+            <label for="login-email">Adresse e-mail</label>
+            <input type="email" id="login-email" name="_username" value="{{ email }}" autocomplete="username" required>
+        </div>
+        <div class="field">
+            <label for="login-password">Mot de passe</label>
+            <input type="password" id="login-password" name="_password" autocomplete="current-password" required>
+        </div>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+        <button type="submit" class="button button-primary">Se connecter</button>
+    </form>
+{% endblock %}

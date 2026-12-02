@@ -182,18 +182,31 @@
 
 {% block body %}
     <div class="admin-shell">
-        <nav class="admin-nav" aria-label="Navigation du back-office">
+        <nav class="admin-nav" aria-label="Navigation du restaurant">
             <div class="admin-brand">
                 <span class="admin-brand-mark" aria-hidden="true">R</span>
                 <strong>Gestion du restaurant</strong>
             </div>
             <div class="admin-links">
+                {% if app.user and not app.user.doitChangerMotDePasse() and is_granted('ROLE_GERANT') %}
                 {% for section, libelle in {
                     ingredients: 'Ingrédients', plats: 'Plats', preparations: 'Préparations',
                     menus: 'Menus fixes', fournisseurs: 'Fournisseurs', achats: 'Achats'
                 } %}
                     <a href="{{ path('admin_' ~ section ~ '_liste') }}"{% if app.current_route starts with ('admin_' ~ section ~ '_') %} aria-current="page"{% endif %}>{{ libelle }}</a>
                 {% endfor %}
+                                    <a href="{{ path('admin_utilisateurs') }}"{% if app.current_route == 'admin_utilisateurs' %} aria-current="page"{% endif %}>Utilisateurs</a>
+                {% elseif app.user and not app.user.doitChangerMotDePasse() and is_granted('ROLE_SERVEUR') %}
+                    <a href="{{ path('app_salle') }}" aria-current="page">Salle</a>
+                {% elseif app.user and not app.user.doitChangerMotDePasse() and is_granted('ROLE_CUISINE') %}
+                    <a href="{{ path('app_cuisine') }}" aria-current="page">Cuisine</a>
+                {% endif %}
+                {% if app.user %}
+                    <form method="post" action="{{ path('app_logout') }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                        <button type="submit" class="button">Se déconnecter</button>
+                    </form>
+                {% endif %}
             </div>
         </nav>
         <main class="admin-content">

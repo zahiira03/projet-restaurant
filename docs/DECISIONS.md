@@ -83,3 +83,31 @@
 
 - La console valide par identifiant un inventaire en brouillon contenant au moins une ligne. L’application verrouille l’inventaire puis les articles à ajuster par identifiant croissant. Le statut et les mouvements sont enregistrés dans une seule transaction. Une confirmation répétée conserve le résultat de la première.
 - Chaque mouvement est daté de la validation et rattaché à la ligne de comptage. Il reprend le coût moyen de l’article s’il est connu. La validation ne recalcule pas ce coût. Une sortie qui rendrait le stock théorique négatif annule toute la validation. Les réservations restent actives même si le disponible devient négatif.
+
+## Niveau 3
+
+### Connexion et rôles
+
+- Symfony Security authentifie les comptes par e-mail et mot de passe haché avec le hasher `auto`. L’e-mail des comptes créés est normalisé et soumis à une contrainte d’unicité. Un utilisateur historique sans identifiants reste dans la base avec ses commandes et ne peut pas se connecter.
+- Chaque compte a un seul rôle métier. Le gérant accède au back-office, le serveur à `/salle` et la cuisine à `/cuisine`. Les règles Symfony protègent les URL directes. Après la connexion, l’application redirige vers l’espace du rôle et adapte les liens visibles.
+- La connexion et la déconnexion par POST utilisent des jetons CSRF de session. Symfony renouvelle l’identifiant à la connexion et invalide la session à la déconnexion. Les sessions applicatives sont stockées dans `var/sessions/<environnement>/`, hors des fichiers publics et de Git. Le navigateur reçoit l’identifiant dans un cookie HttpOnly et SameSite=Lax, avec Secure obligatoire en production.
+- Symfony limite les tentatives après cinq échecs par minute pour un même identifiant et une même IP. Le message public est identique pour un compte inconnu, un mauvais mot de passe ou un compte inactif.
+- La commande `app:utilisateur:creer-gerant` crée le premier gérant actif avec une saisie masquée. En dev et test, les fixtures activent les trois comptes de démonstration uniquement si `RESTAURANT_DEMO_PASSWORD` est fourni localement. Les adresses sont serveur@restaurant.example, cuisine@restaurant.example et gerant@restaurant.example. Pour mettre à jour une base de démonstration existante, charger les fixtures avec `--append`.
+
+### Création des comptes employés
+
+- Seul un gérant peut créer un compte depuis /admin/utilisateurs. La création exige un POST protégé par CSRF, un nom, une adresse e-mail normalisée et unique, ainsi que le rôle Serveur ou Cuisine.
+- L’application génère un mot de passe temporaire aléatoire et stocke son hachage. La réponse de création l’affiche une seule fois au gérant et interdit sa mise en cache. Le gérant le transmet en privé. Le profilage Symfony est désactivé pour les POST de création et de changement de mot de passe.
+- Le compte doit choisir un mot de passe différent avant d’accéder aux pages et actions métier. Le contrôle est appliqué côté serveur avant l’exécution des contrôleurs. Le changement exige un jeton CSRF. L’application remplace le hachage, lève l’obligation et ferme la session pour demander une nouvelle connexion.
+
+### Désactivation et réinitialisation des comptes
+
+- Le gérant peut désactiver un compte Serveur ou Cuisine depuis Utilisateurs. Le compte reste en base avec ses commandes historiques. Les actions individuelles exigent un POST et un jeton CSRF propre à l’action et au compte.
+- Le gérant peut réinitialiser le mot de passe d’un employé actif. Un nouveau mot de passe temporaire aléatoire est affiché une seule fois dans une réponse no-store, hors profilage. Seul son hachage est sauvegardé. L’employé doit le remplacer par le parcours de première connexion.
+- Symfony recharge le compte à la prochaine requête protégée. La comparaison du compte rechargé refuse une session si le compte est inactif ou si son hachage a changé. Le UserChecker refuse aussi les nouvelles connexions d’un compte inactif.
+- La commande app:utilisateur:recuperer-gerant remplace par saisie masquée le mot de passe d’un gérant actif identifié par son e-mail. Elle conserve le compte et révoque les anciennes sessions suivant la même règle.
+
+### Règles communes pour les nouveaux mots de passe
+
+- Le changement après un mot de passe temporaire, la création du premier gérant et la récupération d’un gérant appliquent les mêmes contrôles avant le hachage. Le mot de passe doit contenir 12 à 72 octets et ne peut pas être composé uniquement d’espaces ou contenir un octet nul. Les règles existantes de non-réutilisation continuent de s’appliquer.
+- La liste de refus locale et versionnée couvre une sélection de mots de passe courants, dont password1234, des suites numériques et des variantes liées au restaurant. La comparaison ignore la casse ASCII et les espaces en bordure. Cette liste fonctionne hors ligne et couvre uniquement ses entrées. La recherche dans les fuites publiques via Have I Been Pwned est reportée.

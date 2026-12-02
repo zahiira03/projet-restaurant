@@ -1,0 +1,8 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <h1>{{ titre }}</h1>
+    <p>Transmettez ce mot de passe temporaire en privé à {{ email }}. Il est affiché une seule fois.</p>
+    <p><code id="mot-de-passe-temporaire">{{ temporaire }}</code></p>
+    <a class="button secondary" href="{{ path('admin_utilisateurs') }}">Retour aux utilisateurs</a>
+{% endblock %}

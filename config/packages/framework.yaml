@@ -1,12 +1,25 @@
 # see https://symfony.com/doc/current/reference/configuration/framework.html
 framework:
     secret: '%env(APP_SECRET)%'
+    exceptions:
+        Symfony\Component\Security\Core\Exception\LogoutException:
+            status_code: 403
 
     # Note that the session will be started ONLY if you read or write from it.
-    session: true
+    session:
+        handler_id: session.handler.native_file
+        save_path: '%kernel.project_dir%/var/sessions/%kernel.environment%'
+        cookie_httponly: true
+        cookie_samesite: lax
+        cookie_secure: auto
 
     #esi: true
     #fragments: true
+
+when@prod:
+    framework:
+        session:
+            cookie_secure: true
 
 when@test:
     framework:

@@ -1,0 +1,41 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <h1>{{ titre }}</h1>
+    <h2>Créer un compte employé</h2>
+    {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <button type="submit" class="button">Créer le compte</button>
+    {{ form_end(form) }}
+
+    <h2>Comptes employés</h2>
+    <table class="admin-table">
+        <thead><tr><th>Nom</th><th>Adresse e-mail</th><th>Rôle</th><th>État</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for employe in employes %}
+            <tr>
+                <td>{{ employe.nom }}</td>
+                <td>{{ employe.userIdentifier ?: '—' }}</td>
+                <td>{{ employe.role.value == 'SERVEUR' ? 'Serveur' : 'Cuisine' }}</td>
+                <td>{{ employe.estActif() ? 'Actif' : 'Inactif' }}</td>
+                <td>
+                    {% if employe.estActif() %}
+                        <div class="actions">
+                            <form method="post" action="{{ path('admin_utilisateurs_desactiver', {id: employe.id}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('desactiver_employe_' ~ employe.id) }}">
+                                <button type="submit" class="button secondary">Désactiver</button>
+                            </form>
+                            <form method="post" action="{{ path('admin_utilisateurs_reinitialiser', {id: employe.id}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('reinitialiser_employe_' ~ employe.id) }}">
+                                <button type="submit" class="button secondary">Réinitialiser le mot de passe</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5">Aucun compte employé.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
