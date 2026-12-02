@@ -21,9 +21,9 @@ final class ValidationInventaire
     }
 
     /** Retourne false si l’inventaire était déjà validé. */
-    public function valider(int $id): bool
+    public function valider(int $id, ?\DateTimeImmutable $date = null): bool
     {
-        return $this->em->wrapInTransaction(function () use ($id): bool {
+        return $this->em->wrapInTransaction(function () use ($id, $date): bool {
             $inventaire = $this->em->find(Inventaire::class, $id, LockMode::PESSIMISTIC_WRITE)
                 ?? throw new \DomainException('Inventaire introuvable.');
             if ($inventaire->getStatut() === StatutInventaire::VALIDE) {
@@ -46,7 +46,7 @@ final class ValidationInventaire
                 $articles[$articleId] = $this->em->find(ArticleStock::class, $articleId, LockMode::PESSIMISTIC_WRITE);
             }
 
-            $date = new \DateTimeImmutable();
+            $date ??= new \DateTimeImmutable();
             foreach ($ecarts as $articleId => [$ligne, $ecart]) {
                 $article = $articles[$articleId];
                 if ($ecart < 0 && $this->stock->soldeEnMilliUnites($articleId, lectureVerrouillante: true) < -$ecart) {

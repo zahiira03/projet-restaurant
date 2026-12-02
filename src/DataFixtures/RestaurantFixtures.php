@@ -226,11 +226,15 @@ final class RestaurantFixtures extends Fixture
         private readonly UserPasswordHasherInterface $hasher,
         #[Autowire('%kernel.environment%')] private readonly string $environnement,
         #[Autowire('%env(RESTAURANT_DEMO_PASSWORD)%')] private readonly string $motDePasseDemo,
+        private readonly ?ActiviteRestaurant $activite = null,
     ) {
     }
 
     public function load(ObjectManager $manager): void
     {
+        if ($this->activite !== null && !$this->activite->peutCharger()) {
+            return;
+        }
         $articles = $this->chargerArticles($manager);
         $plats = $this->chargerPlats($manager, $articles);
         $this->chargerCategories($manager, $articles, $plats);
@@ -238,9 +242,16 @@ final class RestaurantFixtures extends Fixture
         $serveur = $this->chargerCommande($manager, $menu);
         $manager->flush();
 
-        $this->chargerStock($manager, $articles, $plats['Bolognaise'], $serveur);
         $this->chargerComptesDemo($manager, $serveur);
         $manager->flush();
+
+        if ($this->activite === null) {
+            // Jeu minimal utilisé par les tests existants qui instancient la fixture directement.
+            $this->chargerStock($manager, $articles, $plats['Bolognaise'], $serveur);
+            $manager->flush();
+        } else {
+            $this->activite->charger($articles, $plats, $menu, $serveur);
+        }
     }
 
     /**
@@ -395,13 +406,13 @@ final class RestaurantFixtures extends Fixture
     /** @param array<string, ArticleStock> $articles */
     private function chargerStock(ObjectManager $manager, array $articles, Plat $bolognaise, Utilisateur $serveur): void
     {
-        $dateComptage = new \DateTimeImmutable('2026-11-30 16:00:00');
+        $dateComptage = new \DateTimeImmutable('yesterday 16:00');
         if ($manager->getRepository(Inventaire::class)->findOneBy(['dateComptage' => $dateComptage]) !== null) {
             return;
         }
 
         $this->chargerAchats($manager, $articles);
-        $fabricationDate = new \DateTimeImmutable('2026-11-30 11:00:00');
+        $fabricationDate = new \DateTimeImmutable('yesterday 11:00');
         $recette = $manager->getRepository(Recette::class)->findOneBy(['articleProduit' => $articles['Pâtes cuites']]);
         if ($recette === null) {
             throw new \LogicException('La recette des pâtes cuites doit être chargée avant le stock de démonstration.');
@@ -445,8 +456,8 @@ final class RestaurantFixtures extends Fixture
     /** @param array<string, ArticleStock> $articles */
     private function chargerAchats(ObjectManager $manager, array $articles): void
     {
-        $dateAchat = new \DateTimeImmutable('2026-11-29 15:00:00');
-        $dateReception = new \DateTimeImmutable('2026-11-30 08:00:00');
+        $dateAchat = new \DateTimeImmutable('2 days ago 15:00');
+        $dateReception = new \DateTimeImmutable('yesterday 08:00');
         $achats = [
             ['Épicerie des Dunes', 'contact@epicerie-des-dunes.example', [
                 ['Farine', '5', UniteAchat::KG, '60.00', '5000', '0.012000'],

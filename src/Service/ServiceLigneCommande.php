@@ -34,9 +34,9 @@ final class ServiceLigneCommande
     }
 
     /** @param list<int> $lignes */
-    public function confirmerLignesCuisine(array $lignes): void
+    public function confirmerLignesCuisine(array $lignes, ?\DateTimeImmutable $date = null): void
     {
-        $date = new \DateTimeImmutable();
+        $date ??= new \DateTimeImmutable();
         $this->agirSurLignesCuisine($lignes, static fn (LigneCommande $ligne) => $ligne->confirmerCuisine($date));
     }
 
@@ -76,9 +76,9 @@ final class ServiceLigneCommande
     }
 
     /** Retourne false lorsque la ligne a déjà été servie. */
-    public function servir(int $ligneId): bool
+    public function servir(int $ligneId, ?\DateTimeImmutable $date = null): bool
     {
-        return $this->em->wrapInTransaction(function () use ($ligneId): bool {
+        return $this->em->wrapInTransaction(function () use ($ligneId, $date): bool {
             $ligne = $this->verrouillerLigne($ligneId);
             if ($ligne->getStatut() === StatutLigneCommande::SERVIE) {
                 return false;
@@ -139,7 +139,7 @@ final class ServiceLigneCommande
                 $couts[$id] = $article->getCoutMoyenPondere() ?? $this->coutHistorique($article);
             }
 
-            $date = new \DateTimeImmutable();
+            $date ??= new \DateTimeImmutable();
             foreach ($portions as $portion) {
                 $coutMatiere = '0';
                 foreach ($parPortion[$portion->getId()] as $reservation) {
