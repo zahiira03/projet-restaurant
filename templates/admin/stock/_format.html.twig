@@ -1,0 +1,1 @@
+{% macro quantite(valeur) %}{{ valeur is null ? '—' : valeur|number_format(3, ',', ' ')|trim('0', 'right')|trim(',', 'right') }}{% endmacro %}

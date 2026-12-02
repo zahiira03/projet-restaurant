@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Form;
 
+use App\Entity\CategoriePlat;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -16,6 +18,13 @@ final class PlatType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
+            ->add('categorie', EntityType::class, [
+                'class' => CategoriePlat::class,
+                'label' => 'Catégorie',
+                'choice_label' => 'nom',
+                'placeholder' => 'Sans catégorie',
+                'required' => false,
+            ])
             ->add('nom', TextType::class, [
                 'label' => 'Nom du plat',
                 'constraints' => [new Assert\NotBlank(message: 'Saisissez un nom.'), new Assert\Length(max: 150)],

@@ -1,0 +1,29 @@
+@media (min-width: 54.001rem) { body:has(> .admin-shell) { overflow: hidden; } }
+.admin-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+.admin-shell > .admin-content { min-height: 0; overflow: auto; }
+.admin-content { width: 100%; min-width: 0; max-width: 90rem; padding: clamp(1rem, 3vw, 2.4rem); margin-inline: auto; }
+.admin-content > dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: .55rem 1.2rem;
+    max-width: 42rem;
+    margin: 0 0 1rem;
+    padding: 1rem;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: .6rem;
+}
+.admin-content > form { margin-block: 1rem; }
+.admin-content :is(form, .panel) > ul { overflow-wrap: anywhere; }
+.service-shell { min-height: 100vh; }
+
+@media (max-width: 54rem) {
+    .admin-shell { display: block; height: auto; min-height: 100dvh; overflow: visible; }
+    .admin-shell > .admin-content { overflow: visible; }
+}
+
+.gestion-dans-modale .admin-shell { display: block; height: auto; overflow: visible; }
+.gestion-dans-modale :is(.admin-nav, .admin-mobile-bar, main .page-header, .sf-toolbar) { display: none; }
+.gestion-dans-modale .admin-shell > .admin-content { padding: 2px; overflow: visible; }
+.gestion-dans-modale .form-panel { max-width: none; margin: 0; }
+.gestion-dans-modale .form-panel .actions { justify-content: flex-end; }

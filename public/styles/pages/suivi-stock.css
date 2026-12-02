@@ -1,0 +1,21 @@
+.suivi-kpis .gestion-stat { min-width: min(185px, 100%); }
+.status-badge.suivi-normal, .gestion-stat > .suivi-normal { background: #e8f6ed; color: #166534; }
+.status-badge.suivi-faible, .gestion-stat > .suivi-faible { background: #fff4e6; color: #98410b; }
+.status-badge.suivi-rupture, .status-badge.suivi-non_couvert, .gestion-stat > .suivi-rupture, .gestion-stat > .suivi-non_couvert { background: #fdeeee; color: #a42c2c; }
+.status-badge.suivi-ajustement { background: #eff5ff; color: #244b91; }
+.status-badge.suivi-neutre { background: var(--secondary-hover); color: var(--muted); }
+.status-badge.suivi-non_couvert { display: inline-flex; align-items: center; gap: .25rem; }
+.status-badge.suivi-non_couvert .admin-icon { width: 15px; height: 15px; }
+.comptage-section { margin-bottom: .85rem; }
+.comptage-section h2 { margin: 0 0 .5rem; }
+.comptage-compteurs { display: flex; flex-wrap: wrap; gap: .4rem; margin: .7rem 0; }
+.comptage-compteurs span { padding: .35rem .5rem; border-radius: .5rem; background: var(--secondary-hover); }
+.comptage-compteurs strong { color: var(--active); }
+.comptage-table table { min-width: 680px; }
+.comptage-table td:nth-child(4) { width: 10rem; }
+.comptage-table td:nth-child(6) { width: 15rem; }
+.comptage-table td :is(input[type=checkbox], label) { cursor: pointer; }
+.comptage-table input[type=checkbox] { accent-color: var(--action); }
+.comptage-actions .button { gap: .4rem; }
+.comptage-filtre-selection { align-self: center; }
+[data-comptage-message]:empty { display: none; }

@@ -1,0 +1,27 @@
+{% set salle = app.current_route starts with 'app_salle' %}
+<header class="service-header">
+    {% if salle %}
+        <a class="service-identite" href="{{ path('app_salle') }}">{% include 'components/_logo.html.twig' with {sous_titre: 'Salle'} only %}</a>
+        <div class="service-compte">
+            {% if app.user %}
+                <span class="service-avatar" aria-hidden="true">{{ app.user.nom|trim|split(' ')|filter(mot => mot is not empty)|slice(0, 2)|map(mot => mot|slice(0, 1))|join|upper }}</span>
+                <span class="service-nom">{{ app.user.nom }}</span><span class="status-badge">Serveur</span>
+            {% endif %}
+            {% include 'components/_logout.html.twig' with {avec_icone: true} only %}
+        </div>
+    {% else %}
+        {% import 'components/_icons.html.twig' as ui %}
+        <div class="service-marque-cuisine">
+            <a class="service-identite" href="{{ path('app_cuisine') }}">{% include 'components/_logo.html.twig' with {sous_titre: ''} only %}</a>
+            <span class="service-espace-cuisine">{{ ui.icone('preparations') }} Cuisine</span>
+        </div>
+        <div class="service-compte">
+            <time class="kds-horloge" data-kds-horloge aria-label="Heure locale">{{ 'now'|date('H:i') }}</time>
+            {% if app.user %}
+                <span class="service-avatar" aria-hidden="true">{{ app.user.nom|trim|split(' ')|filter(mot => mot is not empty)|slice(0, 2)|map(mot => mot|slice(0, 1))|join|upper }}</span>
+                <span class="service-nom">{{ app.user.nom }}</span><span class="status-badge kds-role">Cuisine</span>
+            {% endif %}
+            {% include 'components/_logout.html.twig' with {avec_icone: true} only %}
+        </div>
+    {% endif %}
+</header>

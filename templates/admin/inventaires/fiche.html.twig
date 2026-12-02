@@ -1,0 +1,99 @@
+{% extends 'admin/shared/suivi.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+{% import 'admin/stock/_format.html.twig' as format %}
+{% block javascripts %}{{ parent() }}<script src="{{ asset('scripts/inventaire.js') }}" defer></script>{% endblock %}
+
+{% block contenu %}
+    <div class="page-header gestion-entete">
+        <div><h1>{{ titre }}</h1><p>{{ lectureSeule ? 'Comptage validé en lecture seule.' : 'Sélectionnez les articles et saisissez les quantités réellement comptées.' }}</p></div>
+        <a class="button secondary" href="{{ path('admin_inventaires_liste') }}">{{ ui.icone('retour') }} Inventaires</a>
+    </div>
+    {% include 'components/_flash.html.twig' with {type: 'error', role: 'alert'} only %}
+    {% if erreurs %}<ul role="alert">{% for erreur in erreurs %}<li>{{ erreur }}</li>{% endfor %}</ul>{% endif %}
+    {% set unites = {G: 'g', ML: 'ml', PIECE: 'pièce'} %}
+    {% if lectureSeule %}
+        <div class="panel gestion-liste">
+            <h2>Informations générales</h2>
+            <p>{{ date|date('d/m/Y H:i') }} · {{ motif ?: 'Aucun motif renseigné' }}</p>
+            <div class="gestion-table">
+                <table>
+                    <thead><tr><th>Article</th><th>Unité</th><th>Stock théorique figé</th><th>Quantité comptée</th><th>Écart</th><th>Observation</th></tr></thead>
+                    <tbody>
+                    {% for ligne in lignesExistantes %}
+                        {% set ecart = ligne.quantitePhysique - ligne.quantiteTheorique %}
+                        <tr>
+                            <td>{{ ligne.article.nom }}</td><td>{{ unites[ligne.article.uniteReference.value] }}</td>
+                            <td>{{ format.quantite(ligne.quantiteTheorique) }}</td><td>{{ format.quantite(ligne.quantitePhysique) }}</td>
+                            <td><span class="status-badge suivi-{{ ecart > 0 ? 'normal' : (ecart < 0 ? 'rupture' : 'neutre') }}">{{ ecart > 0 ? '+' : '' }}{{ format.quantite(ecart) }}</span></td>
+                            <td>{{ ligne.observation ?? '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <form method="post" data-comptage>
+            <input type="hidden" name="_token" value="{{ csrf_token('comptage_' ~ (id ?? '')) }}">
+            <section class="panel gestion-liste comptage-section">
+                <h2>Informations générales</h2>
+                <div class="gestion-grille-formulaire">
+                    <div class="field">
+                        <label for="comptage-date">Date de comptage</label>
+                        <input id="comptage-date" name="date" type="datetime-local" value="{{ date|date('Y-m-d') }}T{{ date|date('H:i') }}"{% if id %} readonly{% else %} data-comptage-date required{% endif %}>
+                        <p>Le stock théorique est figé à cette date lors du premier enregistrement de chaque article.</p>
+                    </div>
+                    <div class="field">
+                        <label for="comptage-motif">Motif</label>
+                        <input id="comptage-motif" name="motif" value="{{ motif }}" maxlength="255" placeholder="Ex. Comptage de fin de mois">
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel gestion-liste comptage-section">
+                <h2>Comptage des articles</h2>
+                <p class="gestion-aide">Une quantité vide indique un article non compté. Saisissez 0 si vous avez constaté une rupture.</p>
+                <div class="comptage-compteurs" aria-live="polite">
+                    <span><strong data-compteur="selection">0</strong> sélectionnés</span>
+                    <span><strong data-compteur="compte">0</strong> comptés</span>
+                    <span><strong data-compteur="vide">0</strong> non comptés</span>
+                    <span><strong data-compteur="ecart">0</strong> avec écart</span>
+                </div>
+                <div class="gestion-filtres">
+                    <label class="gestion-recherche">{{ ui.icone('recherche') }}<input type="search" data-comptage-recherche placeholder="Rechercher un article" aria-label="Rechercher un article"></label>
+                    <label>Type <select data-comptage-type><option value="">Tous</option><option value="INGREDIENT">Ingrédient</option><option value="PREPARATION">Préparation</option></select></label>
+                    <label>Catégorie <select data-comptage-categorie><option value="">Toutes</option>
+                        {% for nom in articles|map(a => a.categorie ?? 'Sans catégorie')|sort|reduce((noms, nom) => nom in noms ? noms : noms|merge([nom]), []) %}
+                            <option>{{ nom }}</option>
+                        {% endfor %}
+                    </select></label>
+                    <label class="comptage-filtre-selection"><input type="checkbox" data-comptage-selection> Sélectionnés uniquement</label>
+                </div>
+                <p data-comptage-message role="status"></p>
+                <div class="gestion-table comptage-table">
+                    <table>
+                        <thead><tr><th scope="col">Article</th><th scope="col">Unité</th><th scope="col">Stock théorique</th><th scope="col">Quantité comptée</th><th scope="col">Écart</th><th scope="col">Observation</th></tr></thead>
+                        <tbody>
+                        {% for a in articles %}
+                            {% set valeurs = saisies[a.id]|default({}) %}
+                            <tr data-comptage-ligne data-article="{{ a.id }}" data-nom="{{ a.nom }}" data-type="{{ a.type }}" data-categorie="{{ a.categorie ?? 'Sans catégorie' }}" data-theorique="{{ a.theorique }}">
+                                <td><label><input type="checkbox" name="comptage[{{ a.id }}][selection]" value="1" data-comptage-article{% if a.id in saisies|keys %} checked{% endif %}> {{ a.nom }}</label></td>
+                                <td>{{ unites[a.unite] }}</td><td data-comptage-theorique>{{ format.quantite(a.theorique) }}</td>
+                                <td><input type="text" inputmode="decimal" name="comptage[{{ a.id }}][quantite]" value="{{ valeurs.quantite ?? '' }}" maxlength="13" placeholder="—" aria-label="Quantité comptée · {{ a.nom }}" data-comptage-quantite></td>
+                                <td><span class="status-badge suivi-neutre" data-comptage-ecart>—</span></td>
+                                <td><input type="text" name="comptage[{{ a.id }}][observation]" value="{{ valeurs.observation ?? '' }}" maxlength="255" aria-label="Observation · {{ a.nom }}" placeholder="Facultative" data-comptage-observation></td>
+                            </tr>
+                        {% endfor %}
+                        <tr data-comptage-vide hidden><td colspan="6">Aucun article ne correspond à vos filtres.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <div class="actions gestion-validation comptage-actions">
+                <a class="button secondary" href="{{ path('admin_inventaires_liste') }}">Annuler</a>
+                <button class="button secondary" name="action" value="brouillon">{{ ui.icone('inventaires') }} Enregistrer le brouillon</button>
+                <button class="button" name="action" value="valider">{{ ui.icone('enregistrer') }} Valider lʼinventaire</button>
+            </div>
+        </form>
+    {% endif %}
+{% endblock %}

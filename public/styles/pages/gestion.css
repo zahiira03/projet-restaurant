@@ -1,0 +1,34 @@
+.gestion-entete p { margin: .3rem 0 0; color: var(--muted); }
+.gestion-entete .button, .gestion-menu .button { gap: .5rem; }
+.gestion-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.gestion-stat { display: flex; align-items: center; gap: 12px; min-width: 190px; padding: 12px; }
+.gestion-stat > span { display: grid; place-items: center; width: 38px; height: 38px; background: var(--active-bg); color: var(--active); border-radius: 8px; }
+.gestion-stat strong { display: block; font-size: 24px; line-height: 1.25; }
+.gestion-liste { padding: 16px; border-radius: 12px; }
+.gestion-filtres { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.gestion-filtres label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.gestion-filtres :is(input, select) { min-height: 36px; max-width: 100%; padding: 0 .6rem; border: 1px solid var(--secondary-border); border-radius: 6px; background: white; color: inherit; font: inherit; }
+.gestion-filtres .gestion-recherche { position: relative; flex: 1 1 240px; max-width: 300px; margin-right: auto; }
+.gestion-recherche .admin-icon { position: absolute; inset: 9px auto auto 10px; pointer-events: none; }
+.gestion-recherche input { padding-left: 34px; }
+.gestion-table { overflow-x: auto; }
+.gestion-table th, .gestion-table td { padding: 6px 10px; }
+.gestion-table th { height: 36px; }
+.gestion-table td { height: 48px; overflow-wrap: anywhere; }
+.gestion-table tbody tr:nth-child(even) { background: white; }
+.gestion-table tbody tr:hover { background: var(--secondary-hover); }
+.gestion-table [data-liste-vide] td { padding: 22px 10px; text-align: center; color: var(--muted); }
+.gestion-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; color: var(--muted); }
+.gestion-pagination nav { display: flex; gap: 4px; }
+.gestion-pagination .button, .gestion-points { min-height: 32px; min-width: 32px; padding: 0 6px; }
+.gestion-categorie { background: var(--active-bg); color: var(--active); }
+.gestion-menu { position: fixed; inset: auto; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: white; box-shadow: 0 4px 14px #20253420; }
+.gestion-dialogue { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--line); border-radius: 12px; color: inherit; }
+.gestion-dialogue::backdrop { background: #20253466; }
+.gestion-dialogue header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.gestion-dialogue h2 { margin: 0; }
+.gestion-dialogue iframe { width: 100%; height: 18rem; display: block; border: 0; }
+@media (max-width: 40rem) {
+    .gestion-liste { padding: 10px; }
+    .gestion-table table { min-width: 420px; }
+}

@@ -10,6 +10,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Plat
 {
+    #[ORM\ManyToOne]
+    private ?CategoriePlat $categorie = null;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -59,5 +62,15 @@ class Plat
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getCategorie(): ?CategoriePlat
+    {
+        return $this->categorie;
+    }
+
+    public function definirCategorie(?CategoriePlat $categorie): void
+    {
+        $this->categorie = $categorie;
     }
 }

@@ -1,0 +1,5 @@
+{% set pourcentage = total ? (pretes * 100 / total)|round : 0 %}
+<div class="kds-progress">
+    <div><span>{{ libelle }} {{ pretes }}/{{ total }}</span><strong>{{ pourcentage }} %</strong></div>
+    <progress value="{{ pretes }}" max="{{ max(total, 1) }}" aria-label="{{ pretes }} sur {{ total }} portions prêtes"></progress>
+</div>

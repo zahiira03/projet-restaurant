@@ -1,0 +1,14 @@
+{% import 'components/_icons.html.twig' as ui %}
+<nav class="salle-onglets" aria-label="Espace Salle">
+    {% for cle, onglet in {
+        nouvelle: ['Nouvelle commande', 'plus'],
+        brouillons: ['Mes brouillons', 'menus'],
+        cours: ['Commandes en cours', 'plats'],
+        historique: ['Historique', 'historique']
+    } %}
+        <a href="{{ path('app_salle', cle == 'nouvelle' ? {} : {vue: cle}) }}"{% if actif == cle %} aria-current="page"{% endif %}>
+            {{ ui.icone(onglet[1]) }} {{ onglet[0] }}
+            {% if compteurs[cle]|default(0) %}<span>{{ compteurs[cle] }}</span>{% endif %}
+        </a>
+    {% endfor %}
+</nav>

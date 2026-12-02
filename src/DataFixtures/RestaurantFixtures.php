@@ -6,6 +6,8 @@ namespace App\DataFixtures;
 
 use App\Entity\Achat;
 use App\Entity\ArticleStock;
+use App\Entity\CategorieIngredient;
+use App\Entity\CategoriePlat;
 use App\Entity\Commande;
 use App\Entity\Fabrication;
 use App\Entity\Fournisseur;
@@ -231,6 +233,7 @@ final class RestaurantFixtures extends Fixture
     {
         $articles = $this->chargerArticles($manager);
         $plats = $this->chargerPlats($manager, $articles);
+        $this->chargerCategories($manager, $articles, $plats);
         $menu = $this->chargerFormule($manager, $plats);
         $serveur = $this->chargerCommande($manager, $menu);
         $manager->flush();
@@ -238,6 +241,41 @@ final class RestaurantFixtures extends Fixture
         $this->chargerStock($manager, $articles, $plats['Bolognaise'], $serveur);
         $this->chargerComptesDemo($manager, $serveur);
         $manager->flush();
+    }
+
+    /**
+     * @param array<string, ArticleStock> $articles
+     * @param array<string, Plat> $plats
+     */
+    private function chargerCategories(ObjectManager $manager, array $articles, array $plats): void
+    {
+        $categoriesPlats = [
+            'Plats principaux' => ['Bolognaise', 'Pâtes aux champignons', 'Poulet citron et riz', 'Cabillaud au four', 'Burger maison'],
+            'Entrées' => ['Verrine de tomates', 'Salade au thon', 'Salade de pois chiches'],
+            'Desserts' => ['Mousse au chocolat', 'Riz au lait vanillé', 'Crêpe au chocolat'],
+        ];
+        $categoriesIngredients = [
+            'Épicerie' => ['Farine', 'Pâtes sèches', 'Tomates concassées'],
+            'Fruits et légumes' => ['Tomates fraîches'],
+        ];
+        foreach ($categoriesPlats as $nom => $membres) {
+            $categorie = $manager->getRepository(CategoriePlat::class)->findOneBy(['nom' => $nom]) ?? new CategoriePlat($nom);
+            $manager->persist($categorie);
+            foreach ($membres as $membre) {
+                if ($plats[$membre]->getCategorie() === null) {
+                    $plats[$membre]->definirCategorie($categorie);
+                }
+            }
+        }
+        foreach ($categoriesIngredients as $nom => $membres) {
+            $categorie = $manager->getRepository(CategorieIngredient::class)->findOneBy(['nom' => $nom]) ?? new CategorieIngredient($nom);
+            $manager->persist($categorie);
+            foreach ($membres as $membre) {
+                if ($articles[$membre]->getCategorie() === null) {
+                    $articles[$membre]->definirCategorie($categorie);
+                }
+            }
+        }
     }
 
     private function chargerComptesDemo(ObjectManager $manager, Utilisateur $serveur): void

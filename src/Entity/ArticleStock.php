@@ -11,10 +11,18 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class ArticleStock
 {
+    #[ORM\ManyToOne]
+    private ?CategorieIngredient $categorie = null;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    public const FORMAT_SEUIL = '/\A\d{1,9}(?:\.\d{1,3})?\z/';
+
+    #[ORM\Column(type: 'decimal', precision: 12, scale: 3, nullable: true)]
+    private ?string $seuilReapprovisionnement = null;
 
     public function __construct(
         #[ORM\Column(length: 150)]
@@ -67,8 +75,36 @@ class ArticleStock
         $this->coutMoyenPondere = $cout;
     }
 
+    public function getSeuilReapprovisionnement(): ?string
+    {
+        return $this->seuilReapprovisionnement;
+    }
+
+    public function definirSeuilReapprovisionnement(?string $seuil): void
+    {
+        if ($seuil !== null && ($this->type !== TypeArticleStock::INGREDIENT || !preg_match(self::FORMAT_SEUIL, $seuil))) {
+            throw new \InvalidArgumentException('Le seuil doit être une quantité positive ou nulle dans l’unité de référence de l’ingrédient.');
+        }
+
+        $this->seuilReapprovisionnement = $seuil;
+    }
+
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getCategorie(): ?CategorieIngredient
+    {
+        return $this->categorie;
+    }
+
+    public function definirCategorie(?CategorieIngredient $categorie): void
+    {
+        if ($categorie !== null && $this->getType() !== TypeArticleStock::INGREDIENT) {
+            throw new \DomainException('Seul un ingrédient peut recevoir une catégorie.');
+        }
+
+        $this->categorie = $categorie;
     }
 }

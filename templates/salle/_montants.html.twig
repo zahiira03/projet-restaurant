@@ -1,0 +1,7 @@
+{% macro total(lignes) %}{%- set total = 0 -%}
+    {%- for ligne in lignes -%}
+        {%- set parts = ligne.prixFacture|split('.') -%}
+        {%- set total = total + parts[0] * 100 + ((parts[1]|default('') ~ '00')|slice(0, 2)) -%}
+    {%- endfor -%}
+    {{- '%d.%02d DH'|format(total // 100, total % 100) -}}
+{% endmacro %}

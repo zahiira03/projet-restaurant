@@ -1,27 +1,8 @@
-{% extends 'admin/layout.html.twig' %}
+{% extends 'admin/shared/tableau.html.twig' %}
 {% set titre = 'Ingrédients' %}
-
-{% block contenu %}
-    <div class="page-header">
-        <h1>{{ titre }}</h1>
-        <a class="button" href="{{ path('admin_ingredients_nouveau') }}">Ajouter un ingrédient</a>
-    </div>
-    <div class="panel">
-        <table>
-            <thead>
-                <tr><th scope="col">Nom</th><th scope="col">Unité de référence</th><th scope="col">Action</th></tr>
-            </thead>
-            <tbody>
-                {% for ingredient in ingredients %}
-                    <tr>
-                        <td>{{ ingredient.nom }}</td>
-                        <td>{{ {'G': 'Gramme (g)', 'ML': 'Millilitre (ml)', 'PIECE': 'Pièce'}[ingredient.uniteReference.value] }}</td>
-                        <td><a href="{{ path('admin_ingredients_modifier', {id: ingredient.id}) }}" aria-label="Modifier {{ ingredient.nom }}">Modifier</a></td>
-                    </tr>
-                {% else %}
-                    <tr><td colspan="3">Aucun ingrédient enregistré.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-{% endblock %}
+{% set creation = 'admin_ingredients_nouveau' %}
+{% set colonnes = ['Nom', 'Unité de référence', 'Catégorie', 'Seuil'] %}
+{% set lignes = ingredients|map(ingredient => {
+    cellules: [ingredient.nom, {'G': 'Gramme (g)', 'ML': 'Millilitre (ml)', 'PIECE': 'Pièce'}[ingredient.uniteReference.value], ingredient.categorie.nom|default('Sans catégorie'), ingredient.seuilReapprovisionnement ?? '—'],
+    url: path('admin_ingredients_modifier', {id: ingredient.id})
+}) %}

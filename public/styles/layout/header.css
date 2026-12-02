@@ -1,0 +1,13 @@
+.page-header, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem 1rem; }
+.page-header { justify-content: space-between; margin: 0 0 1.15rem; min-height: 2.8rem; }
+.service-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem 1rem;
+    padding: .75rem clamp(1rem, 3vw, 2.4rem);
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+}
+.service-header .admin-brand { padding: 0; text-decoration: none; }

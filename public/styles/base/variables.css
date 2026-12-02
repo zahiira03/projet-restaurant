@@ -1,0 +1,18 @@
+:root {
+    color-scheme: light;
+    font: 400 13px/1.5 "Poppins", Arial, sans-serif;
+    letter-spacing: 0;
+    color: #202534;
+    background: #eef0f4;
+    --line: #e0e3ea;
+    --muted: #545d6e;
+    --active: #9d321b;
+    --active-bg: #fff0ec;
+    --action: #c44126;
+    --action-hover: #a5331d;
+    --secondary-border: #c6cbd5;
+    --secondary-hover: #f0f2f6;
+    --text: #202534;
+    --surface: #ffffff;
+    --canvas: #eef0f4;
+}

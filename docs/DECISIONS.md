@@ -111,3 +111,38 @@
 
 - Le changement après un mot de passe temporaire, la création du premier gérant et la récupération d’un gérant appliquent les mêmes contrôles avant le hachage. Le mot de passe doit contenir 12 à 72 octets et ne peut pas être composé uniquement d’espaces ou contenir un octet nul. Les règles existantes de non-réutilisation continuent de s’appliquer.
 - La liste de refus locale et versionnée couvre une sélection de mots de passe courants, dont password1234, des suites numériques et des variantes liées au restaurant. La comparaison ignore la casse ASCII et les espaces en bordure. Cette liste fonctionne hors ligne et couvre uniquement ses entrées. La recherche dans les fuites publiques via Have I Been Pwned est reportée.
+
+### Prise de commande en salle
+
+- Un serveur actif peut créer un brouillon en indiquant un numéro de table positif. Seul l’auteur consulte, modifie et valide ce brouillon. Les serveurs actifs peuvent consulter les commandes validées ou servies. Les actions de modification exigent un POST et un jeton CSRF.
+- Chaque ligne représente un plat ou un menu fixe. Le prix est repris de la carte côté serveur à l’ajout de la ligne. Seules les lignes encore en brouillon peuvent être retirées par l’auteur.
+- La validation en salle applique les règles de stock du niveau 2 aux lignes dans une même transaction. Une rupture qui empêche la validation annule les changements de cette tentative et affiche la cause. Une ligne réalisable après fabrication affiche « Disponible après fabrication ». Les autres lignes couvertes peuvent être réservées dans cette même validation et la commande reste en brouillon jusqu’à ce que toutes ses lignes soient validées.
+
+### Suivi cuisine et service en salle
+
+- Le Kanban présente une carte par commande ayant des lignes réservées à servir. Il affiche les portions regroupées par plat. La fiche détaille chaque portion, y compris dans les menus fixes. Une commande passe en préparation quand la cuisine lance le travail ou marque une première portion prête.
+- La cuisine confirme ensemble les lignes réservées encore à servir, dans une transaction. Chaque portion concernée doit être prête. Une préparation encore en attente de fabrication est affichée à part. Le service reste bloqué tant que la commande entière n’est pas validée.
+- Tout serveur actif peut servir une ligne confirmée d’une commande validée, quel que soit son auteur. Le bouton appelle le service transactionnel du niveau 2 pour débiter les réservations, servir toutes les portions de la ligne et figer leur coût matière. Une seconde confirmation conserve le résultat. Les actions cuisine et salle sont protégées par rôle, POST et CSRF.
+
+### Tableau de bord du gérant
+
+- Le tableau de bord est réservé au Gérant. Il cumule par plat les portions servies, y compris celles des menus fixes. Il utilise le nom actuel du plat et classe les ventes par nombre de portions décroissant, puis par nom. Les brouillons et les portions en préparation sont exclus.
+- La marge matière cumulée additionne la part facturée moins le coût matière figé au service pour chaque portion. Si une portion servie n’a aucun coût enregistré, la marge du plat est signalée comme incomplète.
+- Le gérant peut définir ou effacer un seuil dans la fiche de chaque ingrédient. Il le saisit dans l’unité de référence sélectionnée, par exemple 1 000 g pour 1 kg. Les seuils sont facultatifs et les ingrédients existants n’en reçoivent aucun à la migration.
+- Le disponible reprend le stock théorique moins les réservations actives. Lorsque le disponible est strictement inférieur au seuil, le tableau affiche le disponible, le seuil et leur différence dans l’unité de référence. À égalité, aucune suggestion n’apparaît. La quantité manquante indique ce qu’il faut ajouter pour atteindre le seuil. Le gérant décide quoi commander.
+
+### 2 décembre 2026 — Catégories de plats et d’ingrédients
+
+- Deux catégories distinctes classent la carte et les ingrédients. Les relations sont facultatives. Seuls les articles de type ingrédient peuvent recevoir une catégorie de stock.
+- En salle, « Tous » inclut les plats sans catégorie et les menus. Les catégories filtrent les plats et « Menus » affiche les menus fixes. Le filtre agit sur le sélecteur de la commande ouverte sans modifier la table ni les lignes.
+- Dans les recettes, le filtre par catégorie se combine avec la recherche par nom. Les ingrédients sans catégorie et les préparations maison ont chacun un filtre. Les composants sélectionnés et les quantités saisies restent en place.
+
+### Présentation des espaces
+
+- Les espaces partagent une palette terracotta, gris froid et blanc et une typographie Poppins. Le gérant utilise une barre latérale commune et les équipes de salle et de cuisine un en-tête dédié. La connexion utilise une illustration dédiée.
+- Le catalogue en salle présente plats et menus sous forme de cartes. Le récapitulatif affiche les lignes, les quantités et le total des prix facturés. Le détail cuisine affiche la progression par portion. Le libellé « Prête à servir » distingue une commande confirmée en cuisine dont le service peut être lancé en salle.
+
+- Les filtres de salle s’appliquent aux cartes du catalogue. Dans les recettes, les filtres restent indépendants des valeurs du formulaire en cours.
+
+- En salle, le catalogue affiche un aperçu du stock calculé par le service de validation. La validation relit le stock sous verrou avant de réserver. Les boutons de quantité ajoutent ou retirent des lignes de brouillon existantes et regroupent leur affichage par article et prix.
+- Les onglets séparent la prise de commande, les brouillons du serveur, les commandes en cours et celles servies. La date affichée dans l'historique est celle du dernier service enregistré pour la commande.

@@ -1,0 +1,95 @@
+{% import 'components/_icons.html.twig' as ui %}
+{% if not sansStat|default(false) %}<div class="gestion-stats">
+    <div class="panel gestion-stat">
+        <span>{{ ui.icone(icone) }}</span>
+        <div>{{ statistique }}<strong>{{ lignes|length }}</strong></div>
+    </div>
+    {% if 'Catégorie' in colonnes %}
+        {% set colonneCategorie = filtres['Catégorie'] %}
+        <div class="panel gestion-stat">
+            <span>{{ ui.icone('categorie') }}</span>
+            <div>Classés<strong>{{ lignes|filter(ligne => ligne.cellules[colonneCategorie] != 'Sans catégorie')|length }}</strong></div>
+        </div>
+    {% elseif icone == 'achats' %}
+        <div class="panel gestion-stat">
+            <span>{{ ui.icone('enregistrer') }}</span>
+            <div>Réceptionnés<strong>{{ lignes|filter(ligne => ligne.statut == 'RECEPTIONNE')|length }}</strong></div>
+        </div>
+    {% elseif icone == 'categorie' %}
+        <div class="panel gestion-stat">
+            <span>{{ ui.icone('actif') }}</span>
+            <div>Éléments classés<strong>{{ lignes|reduce((total, ligne) => total + ligne.cellules[1], 0) }}</strong></div>
+        </div>
+    {% endif %}
+</div>{% endif %}
+<section class="panel gestion-liste" data-liste-gestion>
+    <div class="gestion-filtres">
+        <label class="gestion-recherche">{{ ui.icone('recherche') }}
+            <input type="search" data-recherche-liste aria-label="Rechercher" placeholder="Rechercher…">
+        </label>
+        {% for libelle, colonne in filtres %}
+            <label>{{ libelle }}
+                <select data-filtre-colonne="{{ colonne }}">
+                    <option value="">Tous</option>
+                    {% for valeur in lignes|map(ligne => ligne.cellules[colonne])|sort|reduce((valeurs, valeur) => valeur in valeurs ? valeurs : valeurs|merge([valeur]), []) %}
+                        <option value="{{ valeur }}">{{ valeur }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+        {% endfor %}
+        {% if periode|default(false) %}
+            <label>Du <input type="date" data-filtre-date-debut></label>
+            <label>Au <input type="date" data-filtre-date-fin></label>
+        {% endif %}
+    </div>
+    <div class="gestion-table">
+        <table>
+            <thead><tr>
+                {% for colonne in colonnes %}<th scope="col">{{ colonne }}</th>{% endfor %}
+                {% if not sansActions|default(false) %}<th scope="col">Actions</th>{% endif %}
+            </tr></thead>
+            <tbody>
+                {% for ligne in lignes %}
+                    <tr data-ligne-liste{% if ligne.date is defined %} data-date-liste="{{ ligne.date }}"{% endif %}>
+                        {% for cellule in ligne.cellules %}
+                            <td data-valeur="{{ cellule }}">
+                                {% if ligne.badges[loop.index0] is defined %}
+                                    {% set badge = ligne.badges[loop.index0] %}
+                                    <span class="status-badge suivi-{{ badge[0] }}">{% if badge[1]|default(false) %}{{ ui.icone(badge[1]) }}{% endif %}{{ cellule }}</span>
+                                {% elseif loop.last and ligne.statut is defined %}
+                                    <span class="status-badge" data-status="{{ ligne.statut|lower }}">{{ cellule }}</span>
+                                {% elseif colonnes[loop.index0] == 'Catégorie' %}
+                                    <span class="status-badge gestion-categorie">{{ cellule }}</span>
+                                {% elseif loop.first %}
+                                    <strong>{{ cellule }}</strong>
+                                {% else %}{{ cellule|default('—') }}{% endif %}
+                            </td>
+                        {% endfor %}
+                        {% if not sansActions|default(false) %}<td class="table-action">
+                            <button type="button" class="button secondary gestion-points" popovertarget="ligne-actions-{{ loop.index }}" aria-label="Actions pour {{ ligne.cellules[0] }}">{{ ui.icone('points') }}</button>
+                            <div class="gestion-menu" popover id="ligne-actions-{{ loop.index }}">
+                                <a class="button secondary" href="{{ ligne.url }}"{% if modale|default(false) %} data-formulaire-modal{% endif %}>{{ ui.icone(ligne.icone_action|default('modifier')) }} {{ ligne.action|default('Modifier') }}</a>
+                            </div>
+                        </td>{% endif %}
+                    </tr>
+                {% endfor %}
+                <tr data-liste-vide{% if lignes is not empty %} hidden{% endif %}>
+                    <td colspan="{{ colonnes|length + (sansActions|default(false) ? 0 : 1) }}">Aucun résultat. Modifiez les filtres ou ajoutez un élément.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <footer class="gestion-pagination">
+        <span data-resultats aria-live="polite">{{ lignes|length }} résultat(s)</span>
+        <nav data-pagination aria-label="Pagination"></nav>
+    </footer>
+</section>
+{% if modale|default(false) %}
+    <dialog class="gestion-dialogue" data-dialogue-gestion aria-labelledby="titre-dialogue-gestion">
+        <header>
+            <h2 id="titre-dialogue-gestion">Formulaire</h2>
+            <button type="button" class="button secondary gestion-points" data-fermer-gestion aria-label="Fermer">{{ ui.icone('fermer') }}</button>
+        </header>
+        <iframe title="Formulaire de gestion"></iframe>
+    </dialog>
+{% endif %}

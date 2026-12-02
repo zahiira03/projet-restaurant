@@ -1,0 +1,9 @@
+{% import 'components/_icons.html.twig' as ui %}
+<tr data-ligne data-index="{{ ligne.vars.name }}">
+    <td>{{ form_errors(ligne) }}{{ form_errors(ligne.article) }}
+        {{ form_widget(ligne.article, {attr: {'aria-label': 'Composant'}}) }}</td>
+    <td>{{ form_errors(ligne.quantite) }}
+        {{ form_widget(ligne.quantite, {attr: {'aria-label': ligne.quantite.vars.label}}) }}</td>
+    <td><output data-unite-composant aria-label="Unité de référence">—</output></td>
+    <td><button type="button" class="button secondary" data-retirer aria-label="Retirer ce composant">{{ ui.icone('retirer') }}</button></td>
+</tr>

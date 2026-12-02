@@ -1,0 +1,6 @@
+{% extends 'layouts/admin.html.twig' %}
+{% block stylesheets %}
+    {{ parent() }}<link rel="stylesheet" href="{{ asset('styles/pages/gestion.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/pages/suivi-stock.css') }}">
+{% endblock %}
+{% block javascripts %}{{ parent() }}<script src="{{ asset('scripts/gestion.js') }}" defer></script>{% endblock %}

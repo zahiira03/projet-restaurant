@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ titre }} · Gestion du restaurant{% endblock %}
+{% block javascripts %}
+    {% if app.current_route starts with 'admin_' %}
+        <script src="{{ asset('scripts/admin-navigation.js') }}" defer></script>
+    {% endif %}
+{% endblock %}
+
+{% block stylesheets %}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="{{ asset('styles/restaurant.css') }}">
+{% endblock %}
+
+{% block body %}
+    <div class="admin-shell">
+        {% include 'components/_sidebar.html.twig' %}
+        <main class="admin-content">
+            {% include 'components/_flash.html.twig' with {type: 'success', role: 'status'} only %}
+            {% block contenu %}{% endblock %}
+        </main>
+    </div>
+{% endblock %}

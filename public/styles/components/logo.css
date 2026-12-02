@@ -1,0 +1,114 @@
+/* ========================================
+   IDENTITE VISUELLE — LOGO
+======================================== */
+
+.restaurant-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Symbole du logo */
+
+.restaurant-logo {
+    display: grid;
+    place-items: center;
+    flex: none;
+
+    width: 44px;
+    height: 44px;
+
+    background: var(--action);
+    color: var(--action);
+
+    border-radius: 10px;
+}
+
+.restaurant-logo svg {
+    display: block;
+    width: 82%;
+    height: 82%;
+}
+
+/* Texte */
+
+.restaurant-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    padding-left: 12px;
+    border-left: 2px solid var(--action);
+}
+
+.restaurant-brand-text strong {
+    font-family: "Poppins", Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #202534;
+}
+
+.restaurant-brand-text small {
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: .5px;
+    color: var(--muted);
+}
+
+/* ========================================
+   VARIANTE — PAGE DE CONNEXION
+======================================== */
+
+.login-brand .restaurant-brand {
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+}
+
+.login-brand .restaurant-logo {
+    width: 64px;
+    height: 64px;
+    border-radius: 15px;
+}
+
+.login-brand .restaurant-brand-text {
+    padding: 0;
+    border: none;
+    gap: 4px;
+}
+
+.login-brand .restaurant-brand-text strong {
+    font-size: 18px;
+}
+
+.login-brand .restaurant-brand-text small {
+    font-size: 12px;
+}
+
+/* ========================================
+   VARIANTE — SIDEBAR
+======================================== */
+
+.admin-nav .restaurant-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+}
+
+.admin-nav .restaurant-brand {
+    gap: 10px;
+}
+
+.admin-nav .restaurant-brand-text {
+    padding: 0;
+    border: none;
+}
+
+.admin-nav .restaurant-brand-text strong {
+    font-size: 13px;
+}
+
+.admin-nav .restaurant-brand-text small {
+    font-size: 11px;
+}

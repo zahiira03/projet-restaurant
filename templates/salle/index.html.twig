@@ -1,0 +1,33 @@
+{% extends 'layouts/service.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/pages/salle.css') }}">
+{% endblock %}
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/salle.js') }}" defer></script>
+{% endblock %}
+{% block contenu %}
+    {% set cours = commandes|filter(item => item.statut.value == 'VALIDEE') %}
+    {% set historique = commandes|filter(item => item.statut.value == 'SERVIE') %}
+    {% include 'salle/_navigation.html.twig' with {actif: onglet, compteurs: {brouillons: brouillons|length, cours: cours|length, historique: historique|length}} only %}
+    {% if onglet == 'nouvelle' %}
+        <h1 class="salle-titre">Nouvelle commande</h1>
+        <div class="salle-composition">
+            {% include 'salle/_catalogue.html.twig' with {catalogue: catalogue, categories: categories, selection: null} only %}
+            <section class="panel form-panel commande-recap" aria-labelledby="titre-recapitulatif">
+                <h2 id="titre-recapitulatif">Détail de la commande</h2>
+                {{ form_start(form, {attr: {class: 'salle-table-form'}}) }}
+                    {{ form_errors(form) }}
+                    {{ form_row(form.table, {id: 'table-commande', row_attr: {class: 'field'}, attr: {inputmode: 'numeric', placeholder: 'Ex. 4'}}) }}
+                    <button type="submit" class="button">{{ ui.icone('plus') }} Créer le brouillon</button>
+                {{ form_end(form) }}
+                <div class="salle-vide">{{ ui.icone('menus') }}<p>Choisissez une table pour commencer la commande.</p></div>
+            </section>
+        </div>
+    {% else %}
+        {% include 'salle/_liste_commandes.html.twig' with {onglet: onglet, liste: {brouillons: brouillons, cours: cours, historique: historique}[onglet]} only %}
+    {% endif %}
+{% endblock %}

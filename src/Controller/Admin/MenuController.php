@@ -21,12 +21,12 @@ final class MenuController extends GestionController
         foreach ($this->em->getRepository(Menu::class)->findBy([], ['nom' => 'ASC']) as $menu) {
             $composition = array_map(static fn ($ligne) => $ligne->getQuantite().' × '.$ligne->getPlat()->getNom(), $menu->getComposition());
             $lignes[] = [
-                'cellules' => [$menu->getNom(), $menu->getPrixMenu().' DH', implode(', ', $composition)],
+                'cellules' => [$menu->getNom(), $menu->getPrixMenu().' DH', implode(', ', $composition), count($composition)],
                 'url' => $this->generateUrl('admin_menus_modifier', ['id' => $menu->getId()]),
             ];
         }
 
-        return $this->tableau('Menus fixes', 'admin_menus_nouveau', ['Nom', 'Prix', 'Composition'], $lignes);
+        return $this->tableau('Menus fixes', 'admin_menus_nouveau', ['Nom', 'Prix', 'Composition', 'Plats distincts'], $lignes);
     }
 
     #[Route('/nouveau', name: 'nouveau', methods: ['GET', 'POST'])]

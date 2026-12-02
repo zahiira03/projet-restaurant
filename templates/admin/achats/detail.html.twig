@@ -1,7 +1,9 @@
-{% extends 'admin/layout.html.twig' %}
+{% extends 'layouts/admin.html.twig' %}
+
+{% import 'components/_icons.html.twig' as ui %}
 
 {% block contenu %}
-    <div class="page-header"><h1>{{ titre }}</h1><a class="button secondary" href="{{ path('admin_achats_liste') }}">Retour aux achats</a></div>
+    <div class="page-header"><div><h1>{{ titre }}</h1><p class="gestion-aide">Consultez les articles, les montants et la réception de cet achat.</p></div><a class="button secondary" href="{{ path('admin_achats_liste') }}">{{ ui.icone('retour') }} Retour aux achats</a></div>
     <dl>
         <dt>Fournisseur</dt><dd>{{ achat.fournisseur.nom }}</dd>
         <dt>Date d’achat</dt><dd>{{ achat.dateAchat|date('d/m/Y') }}</dd>

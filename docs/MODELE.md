@@ -14,6 +14,10 @@ CompositionMenu "0..*" --> "1" Plat : propose
 LigneCommande "1" *-- "0..*" PlatCommande : détaille
 PlatCommande "0..*" --> "1" Plat : référence
 Plat "0..1" --> "1" Recette : utilise
+Plat "0..*" --> "0..1" CategoriePlat : classe
+class CategoriePlat {
+    nom
+}
 class Utilisateur {
     nom
     role
@@ -66,6 +70,10 @@ LigneAchat "0..*" --> "1" ArticleStock : achète
 LigneAchat "0..1" -- "0..1" MouvementStock : entrée à réception
 Recette "1" *-- "1..*" LigneRecette : contient
 LigneRecette "0..*" --> "1" ArticleStock : consomme
+ArticleStock "0..*" --> "0..1" CategorieIngredient : classe les ingrédients
+class CategorieIngredient {
+    nom
+}
 Recette "0..1" --> "0..1" ArticleStock : produit
 Fabrication "0..*" --> "1" Recette : exécute
 Fabrication "0..1" -- "0..*" MouvementStock : consomme et produit

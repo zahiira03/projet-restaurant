@@ -1,0 +1,47 @@
+{% import 'admin/dashboard/_format.html.twig' as format %}
+<div class="dashboard-grille dashboard-section">
+    <section class="panel dashboard-carte">
+        <header><h2>Alertes de stock</h2><p>Stock disponible après réservations · état actuel.</p></header>
+        <div class="dashboard-alertes">
+            <span class="dashboard-rouge"><strong>{{ stocks.ruptures }}</strong> ingrédients en rupture</span>
+            <span class="dashboard-orange"><strong>{{ stocks.sousSeuil }}</strong> ingrédients sous le seuil</span>
+            <span class="dashboard-orange"><strong>{{ stocks.indisponibles }}</strong> plats indisponibles</span>
+        </div>
+        <h3>Suggestions de réapprovisionnement</h3>
+        <div class="dashboard-table">
+            <table id="dashboard-stock">
+                <thead><tr><th scope="col">Ingrédient</th><th scope="col">Disponible</th><th scope="col">Seuil</th><th scope="col">Manquant</th><th scope="col">Niveau</th><th scope="col">État</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                    {% set unites = {G: 'g', ML: 'ml', PIECE: 'pièce(s)'} %}
+                    {% for suggestion in stocks.suggestions %}
+                        {% set unite = unites[suggestion.article.uniteReference.value] %}
+                        <tr>
+                            <td><strong>{{ suggestion.article.nom }}</strong></td>
+                            <td class="numeric">{{ suggestion.disponible }} {{ unite }}</td>
+                            <td class="numeric">{{ suggestion.seuil }} {{ unite }}</td>
+                            <td class="numeric">{{ suggestion.manquant }} {{ unite }}</td>
+                            <td><progress value="{{ suggestion.niveau }}" max="100" aria-label="{{ suggestion.niveau }} % du seuil"></progress></td>
+                            <td><span class="status-badge {{ suggestion.rupture ? 'dashboard-rouge' : 'dashboard-orange' }}">{{ suggestion.rupture ? 'Rupture' : 'Stock faible' }}</span></td>
+                            <td><a class="button secondary" href="{{ path('admin_ingredients_modifier', {id: suggestion.article.id}) }}">Consulter</a></td>
+                        </tr>
+                    {% else %}<tr><td colspan="7">Aucun ingrédient en dessous de son seuil.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel dashboard-carte">
+        <header><h2>Suivi des achats</h2><p>Réceptions de la période et état actuel.</p></header>
+        <dl class="dashboard-liste-mesures">
+            <div><dt>Achats réceptionnés sur la période</dt><dd>{{ format.dh(achats.montant) }}</dd></div>
+            <div><dt>Achats en attente</dt><dd>{{ achats.attente }}</dd></div>
+            <div><dt>Valeur actuelle du stock</dt><dd>{{ format.dh(stocks.valorisation.valeur) }}</dd></div>
+        </dl>
+        {% if stocks.valorisation.inconnus %}<p class="dashboard-note">Valorisation partielle · {{ stocks.valorisation.inconnus }} article(s) avec un solde et un coût inconnu.</p>{% endif %}
+        <h3>Dernières réceptions de la période</h3>
+        <ul class="dashboard-receptions">
+            {% for achat in achats.receptions %}
+                <li><a href="{{ path('admin_achats_detail', {id: achat.id}) }}">{{ achat.nom }}</a><span>{{ achat.date_reception|date('d/m/Y') }}</span><strong>{{ format.dh(achat.montant) }}</strong></li>
+            {% else %}<li>Aucune réception enregistrée.</li>{% endfor %}
+        </ul>
+    </section>
+</div>

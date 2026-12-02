@@ -24,12 +24,39 @@ class LigneInventaire
         private ArticleStock $article,
         #[ORM\Column(type: 'decimal', precision: 12, scale: 3)]
         private string $quantiteTheorique,
-        #[ORM\Column(type: 'decimal', precision: 12, scale: 3)]
-        private string $quantitePhysique,
+        #[ORM\Column(type: 'decimal', precision: 12, scale: 3, nullable: true)]
+        private ?string $quantitePhysique,
+        #[ORM\Column(length: 255, nullable: true)]
+        private ?string $observation = null,
     ) {
-        if (!preg_match('/\A\d{1,9}(?:\.\d{1,3})?\z/', $quantiteTheorique) || !preg_match('/\A\d{1,9}(?:\.\d{1,3})?\z/', $quantitePhysique)) {
-            throw new \InvalidArgumentException('Les quantités d’inventaire doivent être positives ou nulles.');
+        if (!self::quantiteValide($quantiteTheorique)) {
+            throw new \InvalidArgumentException('Le stock théorique doit être positif ou nul.');
         }
+        if ($quantitePhysique !== null && !self::quantiteValide($quantitePhysique)) {
+            throw new \InvalidArgumentException('Le comptage doit être positif ou nul, avec trois décimales au maximum.');
+        }
+    }
+
+    public static function quantiteValide(string $quantite): bool
+    {
+        return preg_match('/\A\d{1,9}(?:\.\d{1,3})?\z/', $quantite) === 1;
+    }
+
+    public function saisir(?string $quantite, ?string $observation): void
+    {
+        if ($this->inventaire->getStatut() !== \App\Enum\StatutInventaire::BROUILLON) {
+            throw new \DomainException('Cet inventaire est déjà validé.');
+        }
+        if ($quantite !== null && !self::quantiteValide($quantite)) {
+            throw new \InvalidArgumentException('Le comptage doit être positif ou nul, avec trois décimales au maximum.');
+        }
+        $this->quantitePhysique = $quantite;
+        $this->observation = $observation;
+    }
+
+    public function getObservation(): ?string
+    {
+        return $this->observation;
     }
 
     public function getId(): ?int
@@ -52,7 +79,7 @@ class LigneInventaire
         return $this->quantiteTheorique;
     }
 
-    public function getQuantitePhysique(): string
+    public function getQuantitePhysique(): ?string
     {
         return $this->quantitePhysique;
     }

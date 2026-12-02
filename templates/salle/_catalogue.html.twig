@@ -1,0 +1,75 @@
+{% import 'components/_icons.html.twig' as ui %}
+<section class="panel form-panel catalogue" aria-labelledby="titre-catalogue" data-catalogue-salle>
+    <div class="salle-section-entete">
+        <div><h2 id="titre-catalogue">Catalogue</h2><p>Plats à la carte et menus fixes</p></div>
+        <label class="salle-recherche">{{ ui.icone('recherche') }}<input type="search" data-catalogue-recherche aria-label="Rechercher un plat ou un menu" placeholder="Rechercher un plat ou un menu"></label>
+    </div>
+    <div class="catalogue-filtres" role="group" aria-label="Filtrer le catalogue">
+        <button type="button" class="button" data-salle-filtre="tous" aria-pressed="true">Tous</button>
+        <button type="button" class="button secondary" data-salle-filtre="plats" aria-pressed="false">Plats</button>
+        <button type="button" class="button secondary" data-salle-filtre="menus" aria-pressed="false">Menus fixes</button>
+        {% for categorie in categories %}
+            <button type="button" class="button secondary" data-salle-filtre="categorie-{{ categorie.id }}" aria-pressed="false">{{ categorie.nom }}</button>
+        {% endfor %}
+        <label class="catalogue-disponibles"><input type="checkbox" data-catalogue-disponibles> Disponibles uniquement</label>
+    </div>
+    {% if selection %}
+        {{ form_start(selection, {attr: {id: 'salle-ajouter', 'data-salle-partiel': ''}}) }}
+            {{ form_errors(selection) }}{{ form_errors(selection.article) }}
+            <div class="salle-selection-repli">{% for option in selection.article %}
+                    {{ form_row(option, {attr: catalogue[option.vars.value].raison ? {disabled: 'disabled'} : {}}) }}
+                {% endfor %}
+                {% do selection.article.setRendered %}</div>
+            <button class="button salle-selection-repli" type="submit">Ajouter à la commande</button>
+        {{ form_end(selection) }}
+    {% endif %}
+    <div class="catalogue-grille">
+        {% for cle, fiche in catalogue %}
+            {% set categorie = fiche.categorie.nom|default('Sans catégorie') %}
+            {% set icone = fiche.menu ? 'menus' : ({
+                'Plats principaux': 'plats', 'Entrées': 'salade', 'Desserts': 'gateau',
+                'Boissons': 'verre', 'Café': 'tasse', 'Cafés': 'tasse'
+            }[categorie]|default('plats')) %}
+            <article class="catalogue-carte" data-cle="{{ cle }}" data-type="{{ fiche.menu ? 'menus' : 'plats' }}" data-categorie="{{ fiche.categorie.id|default('') }}" data-recherche="{{ fiche.nom }} {{ fiche.menu ? 'Menu fixe' : categorie }}"{% if fiche.raison %} data-indisponible{% endif %}>
+                <div class="catalogue-illustration">
+                    {{ ui.icone(icone) }}
+                    {% if fiche.raison %}
+                        <div class="catalogue-rupture">
+                            <span class="status-badge" data-status="indisponible">Indisponible</span>
+                            <details class="catalogue-info">
+                                <summary aria-label="Raison de l'indisponibilité de {{ fiche.nom }}">{{ ui.icone('information') }}</summary>
+                                <p>{{ fiche.raison }}</p>
+                            </details>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="catalogue-infos">
+                    <span class="catalogue-categorie">{{ fiche.menu ? 'Menu fixe' : categorie }}</span>
+                    <h3>{{ fiche.nom }}</h3>
+                    {% if not fiche.raison %}
+                        <span class="status-badge" data-status="{{ fiche.etat != 'Disponible' ? 'en-attente' : 'disponible' }}">{{ fiche.etat }}</span>
+                    {% endif %}
+                    {% if fiche.menu %}
+                        <details><summary>Composition</summary><ul>
+                            {% for item in fiche.article.composition %}
+                                <li>{{ item.quantite }} × {{ item.plat.nom }}</li>
+                            {% endfor %}
+                        </ul></details>
+                    {% endif %}
+                </div>
+                <div class="catalogue-bas">
+                    <strong>{{ fiche.prix }} DH</strong>
+                    {% if selection %}
+                        <button type="button" class="button salle-ajout-rapide" data-salle-ajouter="{{ cle }}" aria-label="Ajouter {{ fiche.nom }}"{% if fiche.raison %} disabled{% endif %}>{{ ui.icone('plus') }}</button>
+                    {% elseif not fiche.raison %}
+                        <a class="button secondary catalogue-plus" href="#table-commande" aria-label="Choisir la table pour ajouter {{ fiche.nom }}">{{ ui.icone('plus') }}</a>
+                    {% else %}
+                        <button type="button" class="button catalogue-plus" aria-label="Ajouter {{ fiche.nom }}" disabled>{{ ui.icone('plus') }}</button>
+                    {% endif %}
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+    <p class="salle-vide" data-catalogue-vide hidden>Aucun article ne correspond à cette recherche.</p>
+    <p class="salle-actualisation" data-salle-message role="status"></p>
+</section>

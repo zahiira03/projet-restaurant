@@ -1,0 +1,29 @@
+{% extends 'layouts/service.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/pages/cuisine.css') }}">
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/cuisine.js') }}" defer></script>
+{% endblock %}
+
+{% block contenu %}
+    <div class="kds-board" data-kds-board data-kds-url="{{ path('app_cuisine', {fragment: 1}) }}">
+        <div class="page-header kds-titre">
+            <div><h1>Suivi des commandes</h1><p>Gérez les préparations et suivez les commandes en temps réel.</p></div>
+            <span class="kds-sync" data-kds-sync role="status">En attente de synchronisation</span>
+        </div>
+        <div class="kds-outils">
+            <label class="kds-recherche">{{ ui.icone('recherche') }}
+                <input type="search" data-kds-recherche placeholder="Rechercher une table ou une commande…" aria-label="Rechercher une table ou une commande">
+            </label>
+            <button class="button secondary" type="button" data-kds-actualiser>{{ ui.icone('actualiser') }} Actualiser</button>
+            <button class="button" type="button" data-kds-plein-ecran>{{ ui.icone('ecran') }} <span>Plein écran</span></button>
+        </div>
+        {% include 'cuisine/_kanban.html.twig' %}
+    </div>
+{% endblock %}

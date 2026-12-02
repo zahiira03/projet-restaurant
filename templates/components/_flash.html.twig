@@ -1,0 +1,3 @@
+{% for message in app.flashes(type|default('success')) %}
+    <p class="flash" role="{{ role|default('status') }}">{{ message }}</p>
+{% endfor %}

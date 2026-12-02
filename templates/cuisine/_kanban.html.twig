@@ -1,0 +1,62 @@
+{% import 'components/_icons.html.twig' as ui %}
+{% set etats = {
+    'À préparer': ['attente', 'plats'],
+    'En préparation': ['preparation', 'preparations'],
+    'Prêtes': ['prete', 'enregistrer']
+} %}
+<div data-kds-contenu>
+    <div class="kds-stats">
+        {% for libelle, cartes in colonnes %}
+            <div class="panel kds-stat kds-{{ etats[libelle][0] }}">
+                <span class="kds-icone">{{ ui.icone(etats[libelle][1]) }}</span>
+                <div><span>{{ libelle }}</span><strong>{{ cartes|length }}</strong></div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="kanban">
+        {% for libelle, cartes in colonnes %}
+            <section class="kanban-colonne kds-{{ etats[libelle][0] }}" data-kds-colonne aria-label="{{ libelle }}">
+                <header class="kds-colonne-entete">
+                    {{ ui.icone(etats[libelle][1]) }} <h2>{{ libelle }}</h2><span>{{ cartes|length }}</span>
+                </header>
+                <div class="kds-tickets">
+                    {% for carte in cartes %}
+                        {% set commande = carte.commande %}
+                        {% set detail = path('app_cuisine_commande', {id: commande.id}) %}
+                        <article class="kanban-carte panel" data-kds-ticket data-table="{{ commande.numeroTable }}" data-commande="{{ commande.id }}">
+                            <header class="kds-ticket-entete">
+                                <span class="kds-icone kds-identite">{{ ui.icone('couverts') }}</span>
+                                <div><h3>Table {{ '%02d'|format(commande.numeroTable) }}</h3><span>Commande #{{ commande.id }}</span></div>
+                                <span class="kds-age">{{ ui.icone('horloge') }} <time datetime="{{ commande.dateCreation|date('c') }}" data-kds-age>{{ commande.dateCreation|date('H:i') }}</time></span>
+                            </header>
+                            <ul class="kds-plats">
+                                {% for plat, quantite in carte.plats %}
+                                    <li>{{ ui.icone('plats') }} <strong>{{ quantite }} ×</strong> {{ plat }}</li>
+                                {% endfor %}
+                            </ul>
+                            {% include 'cuisine/_progression.html.twig' with {pretes: carte.pretes, total: carte.total, libelle: 'Portions :'} only %}
+                            <div class="kds-ticket-actions">
+                                {% if libelle == 'À préparer' %}
+                                    <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'demarrer'}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('cuisine_demarrer_' ~ commande.id) }}">
+                                        <button type="submit" class="button">{{ ui.icone('lecture') }} Commencer la préparation</button>
+                                    </form>
+                                    <a class="button secondary" href="{{ detail }}">Voir le détail</a>
+                                {% elseif libelle == 'En préparation' %}
+                                    <a class="button kds-action-preparation" href="{{ detail }}">{{ ui.icone('lecture') }} Continuer la préparation</a>
+                                {% else %}
+                                    <div class="kds-etat {{ commande.statut.value == 'VALIDEE' ? 'kds-prete' : 'kds-attente' }}">
+                                        {{ ui.icone(commande.statut.value == 'VALIDEE' ? 'enregistrer' : 'horloge') }}
+                                        {{ commande.statut.value == 'VALIDEE' ? 'Prête à servir' : 'Service en attente' }}
+                                    </div>
+                                    <a class="button secondary" href="{{ detail }}">Voir le détail</a>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% endfor %}
+                    <p class="kds-vide" data-kds-vide{% if cartes is not empty %} hidden{% endif %}>Aucune commande à afficher.</p>
+                </div>
+            </section>
+        {% endfor %}
+    </div>
+</div>

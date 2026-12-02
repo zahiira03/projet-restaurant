@@ -22,12 +22,12 @@ final class PlatController extends GestionController
         $lignes = [];
         foreach ($this->em->getRepository(Plat::class)->findBy([], ['nom' => 'ASC']) as $plat) {
             $lignes[] = [
-                'cellules' => [$plat->getNom(), $plat->getPrixCarte().' DH'],
+                'cellules' => [$plat->getNom(), $plat->getPrixCarte().' DH', $plat->getCategorie()?->getNom() ?? 'Sans catégorie'],
                 'url' => $this->generateUrl('admin_plats_modifier', ['id' => $plat->getId()]),
             ];
         }
 
-        return $this->tableau('Plats', 'admin_plats_nouveau', ['Nom', 'Prix'], $lignes);
+        return $this->tableau('Plats', 'admin_plats_nouveau', ['Nom', 'Prix', 'Catégorie'], $lignes);
     }
 
     #[Route('/nouveau', name: 'nouveau', methods: ['GET', 'POST'])]
@@ -42,6 +42,7 @@ final class PlatController extends GestionController
         $recette = $plat?->getRecette() ?? new Recette();
         $form = $this->createForm(PlatType::class, [
             'nom' => $plat?->getNom(),
+            'categorie' => $plat?->getCategorie(),
             'prix' => $plat?->getPrixCarte(),
             'composants' => $edition->composants($recette) ?: [[]],
         ]);
@@ -51,11 +52,13 @@ final class PlatController extends GestionController
                 $data = $form->getData();
                 $edition->appliquerComposants($recette, $data['composants']);
                 if ($plat === null) {
-                    $this->em->persist(new Plat($data['nom'], $data['prix'], $recette));
+                    $plat = new Plat($data['nom'], $data['prix'], $recette);
+                    $this->em->persist($plat);
                 } else {
                     $plat->modifierCarte($data['nom'], $data['prix']);
                 }
 
+                $plat->definirCategorie($data['categorie']);
                 $this->em->flush();
 
                 return true;

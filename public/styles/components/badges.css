@@ -1,0 +1,13 @@
+.status-badge {
+    display: inline-block;
+    padding: .18rem .55rem;
+    border-radius: 99rem;
+    background: #eef0f5;
+    color: #3c4559;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.status-badge[data-status="receptionne"] { background: #e7f3eb; color: #235638; }
+.status-badge { white-space: normal; }
+.status-badge[data-status="en-attente"], .status-badge[data-status="en_preparation"] { background: #ffe7d5; color: #8a3212; }

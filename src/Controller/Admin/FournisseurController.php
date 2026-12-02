@@ -20,12 +20,12 @@ final class FournisseurController extends GestionController
         $lignes = [];
         foreach ($this->em->getRepository(Fournisseur::class)->findBy([], ['nom' => 'ASC']) as $fournisseur) {
             $lignes[] = [
-                'cellules' => [$fournisseur->getNom(), $fournisseur->getContact()],
+                'cellules' => [$fournisseur->getNom(), $fournisseur->getContact(), $fournisseur->getContact() ? 'Renseigné' : 'À renseigner'],
                 'url' => $this->generateUrl('admin_fournisseurs_modifier', ['id' => $fournisseur->getId()]),
             ];
         }
 
-        return $this->tableau('Fournisseurs', 'admin_fournisseurs_nouveau', ['Nom', 'Contact'], $lignes);
+        return $this->tableau('Fournisseurs', 'admin_fournisseurs_nouveau', ['Nom', 'Contact', 'Coordonnées'], $lignes);
     }
 
     #[Route('/nouveau', name: 'nouveau', methods: ['GET', 'POST'])]

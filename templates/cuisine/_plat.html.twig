@@ -1,0 +1,25 @@
+{% import 'components/_icons.html.twig' as ui %}
+{% set categorie = plat.plat.categorie.nom|default('') %}
+{% set icone = {Entrées: 'salade', Desserts: 'gateau', Boissons: 'verre', Cafés: 'tasse'}[categorie]|default('plats') %}
+<section class="panel kds-plat">
+    <div class="kds-plat-identite">
+        <span class="kds-icone kds-identite">{{ ui.icone(icone) }}</span>
+        <div><h2>{{ plat.nomPlatCommande }}</h2><span class="status-badge">{{ portions|length }} portion(s)</span></div>
+    </div>
+    <ol class="kds-portions">
+        {% for portion in portions %}
+            {% set prete = portion.statutCuisine.value == 'PRETE' %}
+            <li{% if prete %} class="kds-prete"{% endif %}>
+                <span>Portion {{ loop.index }}</span>
+                {% if prete %}
+                    <span class="kds-etat kds-prete">{{ ui.icone('enregistrer') }} Prête</span>
+                {% else %}
+                    <form method="post" action="{{ path('app_cuisine_portion_prete', {id: commande.id, ligneId: ligne.id, portionId: portion.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('cuisine_portion_' ~ commande.id ~ '_' ~ ligne.id ~ '_' ~ portion.id) }}">
+                        <button type="submit" class="button">{{ ui.icone('enregistrer') }} Marquer prête</button>
+                    </form>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+</section>

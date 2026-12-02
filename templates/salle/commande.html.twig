@@ -1,0 +1,99 @@
+{% extends 'layouts/service.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+{% import 'salle/_montants.html.twig' as prix %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/pages/salle.css') }}">
+{% endblock %}
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/salle.js') }}" defer></script>
+{% endblock %}
+{% block contenu %}
+    {% set statuts = {BROUILLON: 'Brouillon', VALIDEE: 'Validée', SERVIE: 'Servie', ANNULEE: 'Annulée'} %}
+    {% include 'salle/_navigation.html.twig' with {actif: commande.statut.value == 'SERVIE' ? 'historique' : (form ? 'brouillons' : 'cours')} only %}
+    <div data-salle-espace>
+        <div class="page-header salle-fiche-entete">
+            <div><h1>{{ titre }}</h1><p>Commande #{{ commande.id }} · {{ commande.dateCreation|date('d/m/Y à H:i') }}</p></div>
+            <span class="status-badge">{{ statuts[commande.statut.value] }}</span>
+        </div>
+        {% include 'components/_flash.html.twig' with {type: 'error', role: 'alert'} only %}
+        <div{% if form %} class="salle-composition"{% endif %}>
+            {% if form %}{% include 'salle/_catalogue.html.twig' with {catalogue: catalogue, categories: categories, selection: form} only %}{% endif %}
+            <section class="commande-recap panel form-panel" aria-labelledby="titre-recapitulatif">
+                <h2 id="titre-recapitulatif" tabindex="-1">Détail de la commande</h2>
+                <p class="salle-meta">Table {{ commande.numeroTable }} · #{{ commande.id }} · {{ statuts[commande.statut.value] }}</p>
+                {% set etats = {BROUILLON: 'Brouillon', EN_ATTENTE_FABRICATION: 'Disponible après fabrication', VALIDEE: 'Réservée', SERVIE: 'Servie', ANNULEE: 'Annulée'} %}
+                {% set affiches = [] %}
+                <div class="salle-lignes">
+                    {% for ligne in commande.lignes %}
+                        {% set article = ligne.plat ?? ligne.menu %}
+                        {% set cle = (ligne.plat ? 'plat-' : 'menu-') ~ article.id %}
+                        {% set cleGroupe = cle ~ '-' ~ ligne.prixFacture %}
+                        {% set regroupable = form and ligne.statut.value == 'BROUILLON' %}
+                        {% if not regroupable or cleGroupe not in affiches %}
+                            {% set groupe = regroupable ? commande.lignes|filter(item => item.statut.value == 'BROUILLON' and item.prixFacture == ligne.prixFacture and (ligne.plat ? item.plat and item.plat.id == article.id : item.menu and item.menu.id == article.id)) : [ligne] %}
+                            {% if regroupable %}{% set affiches = affiches|merge([cleGroupe]) %}{% endif %}
+                            {% set aServir = ligne.statut.value == 'VALIDEE' and commande.statut.value == 'VALIDEE' and ligne.dateConfirmationCuisine is not null %}
+                            <article class="salle-ligne">
+                                <span class="salle-ligne-icone">{{ ui.icone(ligne.plat ? 'plats' : 'menus') }}</span>
+                                <div class="salle-ligne-info">
+                                    <strong>{{ article.nom }}</strong>
+                                    <span>{{ ligne.prixFacture }} DH / article</span>
+                                    {% if ligne.menu %}
+                                        <details><summary>Composition</summary><ul>
+                                            {% if ligne.platsCommandes is not empty %}
+                                                {% for portion in ligne.platsCommandes %}<li>{{ portion.nomPlatCommande }}</li>{% endfor %}
+                                            {% else %}
+                                                {% for item in ligne.menu.composition %}<li>{{ item.quantite }} × {{ item.plat.nom }}</li>{% endfor %}
+                                            {% endif %}
+                                        </ul></details>
+                                    {% endif %}
+                                    {% if not regroupable %}
+                                        <span class="status-badge" data-status="{{ aServir ? 'disponible' : '' }}">{{ aServir ? 'Prête à servir' : etats[ligne.statut.value] }}</span>
+                                        {% if ligne.statutCuisine and ligne.statutCuisine.value == 'EN_PREPARATION' %}<small>En préparation</small>{% endif %}
+                                    {% endif %}
+                                </div>
+                                <div class="salle-ligne-actions">
+                                    <strong>{{ prix.total(groupe) }}</strong>
+                                    {% if regroupable %}
+                                        <div class="salle-quantite">
+                                            {% set derniere = groupe|last %}
+                                            <form method="post" action="{{ path('app_salle_retirer', {id: commande.id, ligneId: derniere.id}) }}" data-salle-partiel>
+                                                <input type="hidden" name="_token" value="{{ csrf_token('retirer_ligne_' ~ commande.id ~ '_' ~ derniere.id) }}">
+                                                <button type="submit" class="button secondary salle-icone-bouton" aria-label="Retirer" name="Retirer" title="Retirer un article">{{ ui.icone(groupe|length > 1 ? 'moins' : 'retirer') }}</button>
+                                            </form>
+                                            <span aria-label="Quantité">{{ groupe|length }}</span>
+                                            <button type="button" class="button secondary salle-ajout-rapide" data-salle-ajouter="{{ cle }}" aria-label="Ajouter un autre {{ article.nom }}"{% if catalogue[cle].raison %} disabled{% endif %}>{{ ui.icone('plus') }}</button>
+                                        </div>
+                                    {% elseif aServir %}
+                                        <form method="post" action="{{ path('app_salle_servir', {id: commande.id, ligneId: ligne.id}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('servir_ligne_' ~ commande.id ~ '_' ~ ligne.id) }}">
+                                            <button type="submit" class="button">Servir</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                                {% if ligne.statut.value == 'VALIDEE' and not aServir %}
+                                    <small class="salle-service-blocage">Service bloqué : {{ commande.statut.value != 'VALIDEE' ? (commande.lignes|filter(item => item.statut.value == 'EN_ATTENTE_FABRICATION') is not empty ? 'fabrication en attente' : 'commande en attente de validation') : 'confirmation cuisine requise' }}.</small>
+                                {% endif %}
+                            </article>
+                        {% endif %}
+                    {% else %}
+                        <div class="salle-vide">{{ ui.icone('menus') }}<p>Aucune ligne. Sélectionnez des plats ou des menus dans le catalogue.</p></div>
+                    {% endfor %}
+                </div>
+                <div class="commande-total"><span>{{ commande.lignes|length }} article(s)<br>Total de la commande</span><strong>{{ prix.total(commande.lignes) }}</strong></div>
+                {% if form and commande.lignes is not empty %}
+                    <form method="post" action="{{ path('app_salle_valider', {id: commande.id}) }}" class="salle-valider">
+                        <input type="hidden" name="_token" value="{{ csrf_token('valider_commande_' ~ commande.id) }}">
+                        <button class="button" type="submit">{{ ui.icone('enregistrer') }} Valider la commande</button>
+                    </form>
+                {% endif %}
+            </section>
+        </div>
+        {% if form %}
+            <a class="button salle-recap-mobile" href="#titre-recapitulatif">{{ ui.icone('menus') }} {{ commande.lignes|length }} article(s) · {{ prix.total(commande.lignes) }} <span>Voir la commande</span></a>
+        {% endif %}
+    </div>
+{% endblock %}

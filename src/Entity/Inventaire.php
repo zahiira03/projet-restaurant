@@ -26,11 +26,13 @@ class Inventaire
         private \DateTimeImmutable $dateComptage,
         #[ORM\Column(length: 10, enumType: StatutInventaire::class)]
         private StatutInventaire $statut,
+        #[ORM\Column(length: 255, nullable: true)]
+        private ?string $motif = null,
     ) {
         $this->lignes = new ArrayCollection();
     }
 
-    public function ajouterLigne(ArticleStock $article, string $theorique, string $physique): LigneInventaire
+    public function ajouterLigne(ArticleStock $article, string $theorique, ?string $physique, ?string $observation = null): LigneInventaire
     {
         foreach ($this->lignes as $ligne) {
             if ($ligne->getArticle() === $article) {
@@ -38,7 +40,7 @@ class Inventaire
             }
         }
 
-        $ligne = new LigneInventaire($this, $article, $theorique, $physique);
+        $ligne = new LigneInventaire($this, $article, $theorique, $physique, $observation);
         $this->lignes->add($ligne);
 
         return $ligne;
@@ -56,7 +58,37 @@ class Inventaire
             throw new \DomainException('Seul un inventaire en brouillon contenant des lignes peut être validé.');
         }
 
+        foreach ($this->lignes as $ligne) {
+            if ($ligne->getQuantitePhysique() === null) {
+                throw new \DomainException('Tous les articles sélectionnés doivent être comptés.');
+            }
+        }
+
         $this->statut = StatutInventaire::VALIDE;
+    }
+
+    public function getMotif(): ?string
+    {
+        return $this->motif;
+    }
+
+    public function modifierMotif(?string $motif): void
+    {
+        $this->verifierBrouillon();
+        $this->motif = $motif;
+    }
+
+    public function retirerLigne(LigneInventaire $ligne): void
+    {
+        $this->verifierBrouillon();
+        $this->lignes->removeElement($ligne);
+    }
+
+    private function verifierBrouillon(): void
+    {
+        if ($this->statut !== StatutInventaire::BROUILLON) {
+            throw new \DomainException('Cet inventaire est déjà validé.');
+        }
     }
 
     public function getId(): ?int
