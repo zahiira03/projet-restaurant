@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Form;
 
+use App\Entity\ArticleStock;
 use App\Enum\UniteReference;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
@@ -24,6 +25,16 @@ final class IngredientType extends AbstractType
                     new Assert\NotBlank(message: 'Saisissez un nom.'),
                     new Assert\Length(max: 150, maxMessage: 'Le nom doit contenir au maximum {{ limit }} caractères.'),
                 ],
+            ])
+            ->add('seuilReapprovisionnement', TextType::class, [
+                'label' => 'Seuil de réapprovisionnement',
+                'help' => 'Indiquez une quantité dans l’unité sélectionnée (1 kg = 1 000 g). Laissez vide pour désactiver les suggestions.',
+                'required' => false,
+                'attr' => ['inputmode' => 'decimal'],
+                'constraints' => [new Assert\Regex(
+                    pattern: ArticleStock::FORMAT_SEUIL,
+                    message: 'Saisissez une quantité positive ou nulle avec au plus trois décimales et un point comme séparateur.',
+                )],
             ])
             ->add('uniteReference', EnumType::class, [
                 'class' => UniteReference::class,

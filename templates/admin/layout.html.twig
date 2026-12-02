@@ -189,6 +189,7 @@
             </div>
             <div class="admin-links">
                 {% if app.user and not app.user.doitChangerMotDePasse() and is_granted('ROLE_GERANT') %}
+                    <a href="{{ path('admin_tableau_de_bord') }}"{% if app.current_route == 'admin_tableau_de_bord' %} aria-current="page"{% endif %}>Tableau de bord</a>
                 {% for section, libelle in {
                     ingredients: 'Ingrédients', plats: 'Plats', preparations: 'Préparations',
                     menus: 'Menus fixes', fournisseurs: 'Fournisseurs', achats: 'Achats'

@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Security;
 
 use App\DataFixtures\RestaurantFixtures;
+use App\Entity\Commande;
+use App\Entity\Inventaire;
+use App\Entity\MouvementStock;
+use App\Entity\ReservationStock;
+use App\Enum\StatutInventaire;
+use App\Enum\StatutReservationStock;
+use App\Enum\TypeMouvementStock;
 use App\Entity\Recette;
 use App\Entity\Plat;
 use App\Entity\ArticleStock;
@@ -572,6 +579,102 @@ final class ConnexionTest extends WebTestCase
         self::assertCount(2, $couts);
         self::assertGreaterThan(0, (float) $couts[0]);
         self::assertSame($couts[0], $couts[1]);
+    }
+
+    public function testTableauDeBordAgregeLesPortionsServiesEtCompareLeDisponibleAuSeuil(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $serveur = $em->getRepository(Utilisateur::class)->findOneBy(['email' => 'serveur@restaurant.example']);
+        $a = new Plat('Plat A du tableau', '45.00', new Recette());
+        $b = new Plat('Plat B du tableau', '25.00', new Recette());
+        $brouillon = new Plat('Plat brouillon du tableau', '100.00', new Recette());
+        $menu = new Menu('Menu du tableau', '55.00', $a);
+        $menu->ajouterPlat($b);
+        $commande = new Commande(95, $serveur);
+        $platSeul = $commande->ajouterLigne('45.00', plat: $a);
+        $formule = $commande->ajouterLigne('55.00', menu: $menu);
+        $portionSeule = $platSeul->ajouterPortion($a, '45.00');
+        $portionA = $formule->ajouterPortion($a, '30.00');
+        $portionB = $formule->ajouterPortion($b, '25.00');
+        $date = new \DateTimeImmutable();
+        $platSeul->marquerValidee();
+        $formule->marquerValidee();
+        $commande->marquerValidee();
+        $portionSeule->marquerPrete();
+        $portionA->marquerPrete();
+        $portionB->marquerPrete();
+        $platSeul->confirmerCuisine($date);
+        $formule->confirmerCuisine($date);
+        $portionSeule->marquerServie('15.00');
+        $portionA->marquerServie('10.00');
+        $portionB->marquerServie('8.00');
+        $platSeul->marquerServie($date);
+        $formule->marquerServie($date);
+        $commande->marquerServieSiComplete();
+
+        $sousSeuil = new ArticleStock('Test sous le seuil', TypeArticleStock::INGREDIENT, UniteReference::G);
+        $egalite = new ArticleStock('Test au seuil exact', TypeArticleStock::INGREDIENT, UniteReference::G);
+        $sansSeuil = new ArticleStock('Test sans seuil', TypeArticleStock::INGREDIENT, UniteReference::G);
+        $sousSeuil->definirSeuilReapprovisionnement('1000');
+        $egalite->definirSeuilReapprovisionnement('1000');
+        $inventaire = new Inventaire($date, StatutInventaire::VALIDE);
+        $stocks = [];
+        foreach ([$sousSeuil, $egalite] as $article) {
+            $ligne = $inventaire->ajouterLigne($article, '0', '1000');
+            $stocks[] = new MouvementStock($article, $date, TypeMouvementStock::AJUSTEMENT_INVENTAIRE, '1000', ligneInventaire: $ligne);
+        }
+
+        $nonServie = new Commande(96, $serveur);
+        $ligne = $nonServie->ajouterLigne('100.00', plat: $brouillon);
+        $ligne->ajouterPortion($brouillon, '100.00');
+        $enPreparation = new Commande(97, $serveur);
+        $ligne = $enPreparation->ajouterLigne('45.00', plat: $a);
+        $portionReservee = $ligne->ajouterPortion($a, '45.00');
+        $ligne->marquerValidee();
+        $enPreparation->marquerValidee();
+        $reservation = new ReservationStock($portionReservee, $sousSeuil, '500', StatutReservationStock::ACTIVE);
+        foreach ([$a, $b, $brouillon, $menu, $commande, $nonServie, $enPreparation, $reservation, $inventaire, $sousSeuil, $egalite, $sansSeuil, ...$stocks] as $objet) {
+            $em->persist($objet);
+        }
+        $em->flush();
+
+        $url = '/admin/tableau-de-bord';
+        foreach (['serveur' => '/salle', 'cuisine' => '/cuisine'] as $role => $espace) {
+            $client = $this->sessionIndependante($role.'@restaurant.example', $this->motDePasse, $espace);
+            $client->request('GET', $url);
+            self::assertSame(403, $client->getResponse()->getStatusCode());
+        }
+        $this->ouvrirEspace('gerant');
+        $page = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        $ventes = $page->filter('table')->eq(0)->filter('tbody tr')->each(static fn ($row) => $row->filter('td')->each(static fn ($cell) => $cell->text()));
+        self::assertSame([['Plat A du tableau', '2', '50 DH'], ['Plat B du tableau', '1', '17 DH']], array_values(array_filter(
+            $ventes, static fn (array $vente): bool => str_ends_with($vente[0], 'du tableau'),
+        )));
+        $suggestions = $page->filter('table')->eq(1)->filter('tbody tr')->each(static fn ($row) => $row->filter('td')->each(static fn ($cell) => $cell->text()));
+        self::assertSame([['Test sous le seuil', '500 g', '1000 g', '500 g']], array_values(array_filter(
+            $suggestions, static fn (array $suggestion): bool => in_array($suggestion[0], ['Test sous le seuil', 'Test au seuil exact', 'Test sans seuil'], true),
+        )));
+    }
+
+    public function testTableauDeBordSeuilModifiableDepuisLeFormulaireIngredient(): void
+    {
+        $this->ouvrirEspace('gerant');
+        $this->client->request('GET', '/admin/ingredients/nouveau');
+        $this->client->submitForm('Enregistrer', [
+            'ingredient[nom]' => 'Ingrédient seuil formulaire',
+            'ingredient[uniteReference]' => 'G',
+            'ingredient[seuilReapprovisionnement]' => '-1',
+        ]);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->submitForm('Enregistrer', ['ingredient[seuilReapprovisionnement]' => '1000']);
+        self::assertResponseRedirects('/admin/ingredients', 303);
+        $id = $this->db->fetchOne("SELECT id FROM article_stock WHERE nom = 'Ingrédient seuil formulaire'");
+        self::assertSame('1000.000', $this->db->fetchOne('SELECT seuil_reapprovisionnement FROM article_stock WHERE id = ?', [$id]));
+        $this->client->request('GET', '/admin/ingredients/'.$id.'/modifier');
+        $this->client->submitForm('Enregistrer', ['ingredient[seuilReapprovisionnement]' => '']);
+        self::assertResponseRedirects('/admin/ingredients', 303);
+        self::assertNull($this->db->fetchOne('SELECT seuil_reapprovisionnement FROM article_stock WHERE id = ?', [$id]));
     }
 
     private static function motsDePasseRefuses(): iterable

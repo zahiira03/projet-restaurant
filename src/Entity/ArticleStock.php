@@ -16,6 +16,11 @@ class ArticleStock
     #[ORM\Column]
     private ?int $id = null;
 
+    public const FORMAT_SEUIL = '/\A\d{1,9}(?:\.\d{1,3})?\z/';
+
+    #[ORM\Column(type: 'decimal', precision: 12, scale: 3, nullable: true)]
+    private ?string $seuilReapprovisionnement = null;
+
     public function __construct(
         #[ORM\Column(length: 150)]
         private string $nom,
@@ -65,6 +70,20 @@ class ArticleStock
         }
 
         $this->coutMoyenPondere = $cout;
+    }
+
+    public function getSeuilReapprovisionnement(): ?string
+    {
+        return $this->seuilReapprovisionnement;
+    }
+
+    public function definirSeuilReapprovisionnement(?string $seuil): void
+    {
+        if ($seuil !== null && ($this->type !== TypeArticleStock::INGREDIENT || !preg_match(self::FORMAT_SEUIL, $seuil))) {
+            throw new \InvalidArgumentException('Le seuil doit être une quantité positive ou nulle dans l’unité de référence de l’ingrédient.');
+        }
+
+        $this->seuilReapprovisionnement = $seuil;
     }
 
     public function getId(): ?int

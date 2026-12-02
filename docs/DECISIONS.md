@@ -123,3 +123,10 @@
 - Le Kanban présente une carte par commande ayant des lignes réservées à servir. Il affiche les portions regroupées par plat. La fiche détaille chaque portion, y compris dans les menus fixes. Une commande passe en préparation quand la cuisine lance le travail ou marque une première portion prête.
 - La cuisine confirme ensemble les lignes réservées encore à servir, dans une transaction. Chaque portion concernée doit être prête. Une préparation encore en attente de fabrication est affichée à part. Le service reste bloqué tant que la commande entière n’est pas validée.
 - Tout serveur actif peut servir une ligne confirmée d’une commande validée, quel que soit son auteur. Le bouton appelle le service transactionnel du niveau 2 pour débiter les réservations, servir toutes les portions de la ligne et figer leur coût matière. Une seconde confirmation conserve le résultat. Les actions cuisine et salle sont protégées par rôle, POST et CSRF.
+
+### Tableau de bord du gérant
+
+- Le tableau de bord est réservé au Gérant. Il cumule par plat les portions servies, y compris celles des menus fixes. Il utilise le nom actuel du plat et classe les ventes par nombre de portions décroissant, puis par nom. Les brouillons et les portions en préparation sont exclus.
+- La marge matière cumulée additionne la part facturée moins le coût matière figé au service pour chaque portion. Si une portion servie n’a aucun coût enregistré, la marge du plat est signalée comme incomplète.
+- Le gérant peut définir ou effacer un seuil dans la fiche de chaque ingrédient. Il le saisit dans l’unité de référence sélectionnée, par exemple 1 000 g pour 1 kg. Les seuils sont facultatifs et les ingrédients existants n’en reçoivent aucun à la migration.
+- Le disponible reprend le stock théorique moins les réservations actives. Lorsque le disponible est strictement inférieur au seuil, le tableau affiche le disponible, le seuil et leur différence dans l’unité de référence. À égalité, aucune suggestion n’apparaît. La quantité manquante indique ce qu’il faut ajouter pour atteindre le seuil. Le gérant décide quoi commander.
