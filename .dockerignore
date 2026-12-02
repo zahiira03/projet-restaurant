@@ -1,0 +1,12 @@
+.git
+.env*
+!.env
+!.env.dev
+!.env.test
+vendor/
+var/
+.phpunit.cache/
+importmap.php.local
+assets/vendor/
+public/assets/
+compose.override.yaml
