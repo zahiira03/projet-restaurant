@@ -24,6 +24,8 @@ use App\Enum\TypeArticleStock;
 use App\Enum\TypeMouvementStock;
 use App\Enum\UniteAchat;
 use App\Enum\UniteReference;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 
@@ -218,6 +220,13 @@ final class RestaurantFixtures extends Fixture
         ]],
     ];
 
+    public function __construct(
+        private readonly UserPasswordHasherInterface $hasher,
+        #[Autowire('%kernel.environment%')] private readonly string $environnement,
+        #[Autowire('%env(RESTAURANT_DEMO_PASSWORD)%')] private readonly string $motDePasseDemo,
+    ) {
+    }
+
     public function load(ObjectManager $manager): void
     {
         $articles = $this->chargerArticles($manager);
@@ -227,7 +236,28 @@ final class RestaurantFixtures extends Fixture
         $manager->flush();
 
         $this->chargerStock($manager, $articles, $plats['Bolognaise'], $serveur);
+        $this->chargerComptesDemo($manager, $serveur);
         $manager->flush();
+    }
+
+    private function chargerComptesDemo(ObjectManager $manager, Utilisateur $serveur): void
+    {
+        if (!in_array($this->environnement, ['dev', 'test'], true) || $this->motDePasseDemo === '') {
+            return;
+        }
+
+        foreach ([
+            ['serveur@restaurant.example', $serveur],
+            ['cuisine@restaurant.example', new Utilisateur('Cuisine de démonstration', RoleUtilisateur::CUISINE)],
+            ['gerant@restaurant.example', new Utilisateur('Gérant de démonstration', RoleUtilisateur::GERANT)],
+        ] as [$email, $compte]) {
+            if ($manager->getRepository(Utilisateur::class)->findOneBy(['email' => $email]) !== null || $compte->getUserIdentifier() !== '') {
+                continue;
+            }
+
+            $compte->activerConnexion($email, $this->hasher->hashPassword($compte, $this->motDePasseDemo));
+            $manager->persist($compte);
+        }
     }
 
     /** @return array<string, ArticleStock> */

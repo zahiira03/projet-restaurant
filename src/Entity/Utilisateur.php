@@ -6,14 +6,25 @@ namespace App\Entity;
 
 use App\Enum\RoleUtilisateur;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 
 #[ORM\Entity]
-class Utilisateur
+class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\Column(length: 254, unique: true, nullable: true)]
+    private ?string $email = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $motDePasseHache = null;
+
+    #[ORM\Column(options: ['default' => false])]
+    private bool $actif = false;
 
     public function __construct(
         #[ORM\Column(length: 150)]
@@ -24,6 +35,56 @@ class Utilisateur
         if (trim($nom) === '' || mb_strlen($nom) > 150) {
             throw new \InvalidArgumentException('Le nom doit contenir entre 1 et 150 caractères.');
         }
+    }
+
+    public static function normaliserEmail(string $email): string
+    {
+        return strtolower(trim($email));
+    }
+
+    public function activerConnexion(string $email, string $motDePasseHache): void
+    {
+        $email = self::normaliserEmail($email);
+        if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL) || $motDePasseHache === '') {
+            throw new \InvalidArgumentException('Identifiants de connexion invalides.');
+        }
+
+        $this->email = $email;
+        $this->motDePasseHache = $motDePasseHache;
+        $this->actif = true;
+    }
+
+    public function getUserIdentifier(): string
+    {
+        return $this->email ?? '';
+    }
+
+    public function getRoles(): array
+    {
+        return ['ROLE_'.$this->role->value];
+    }
+
+    public function getPassword(): ?string
+    {
+        return $this->motDePasseHache;
+    }
+
+    public function estActif(): bool
+    {
+        return $this->actif;
+    }
+
+    public function __serialize(): array
+    {
+        $donnees = get_mangled_object_vars($this);
+        $donnees["\0".self::class."\0motDePasseHache"] = $this->motDePasseHache === null
+            ? null : hash('crc32c', $this->motDePasseHache);
+
+        return $donnees;
+    }
+
+    public function eraseCredentials(): void
+    {
     }
 
     public function getId(): ?int

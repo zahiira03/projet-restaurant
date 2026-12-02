@@ -83,3 +83,14 @@
 
 - La console valide par identifiant un inventaire en brouillon contenant au moins une ligne. L’application verrouille l’inventaire puis les articles à ajuster par identifiant croissant. Le statut et les mouvements sont enregistrés dans une seule transaction. Une confirmation répétée conserve le résultat de la première.
 - Chaque mouvement est daté de la validation et rattaché à la ligne de comptage. Il reprend le coût moyen de l’article s’il est connu. La validation ne recalcule pas ce coût. Une sortie qui rendrait le stock théorique négatif annule toute la validation. Les réservations restent actives même si le disponible devient négatif.
+
+## Niveau 3
+
+### Connexion et rôles
+
+- Symfony Security authentifie les comptes par e-mail et mot de passe haché avec le hasher `auto`. L’e-mail des comptes créés est normalisé et soumis à une contrainte d’unicité. Un utilisateur historique sans identifiants reste dans la base avec ses commandes et ne peut pas se connecter.
+- Chaque compte a un seul rôle métier. Le gérant accède au back-office, le serveur à `/salle` et la cuisine à `/cuisine`. Les règles Symfony protègent les URL directes. Après la connexion, l’application redirige vers l’espace du rôle et adapte les liens visibles.
+- La connexion et la déconnexion par POST utilisent des jetons CSRF de session. Symfony renouvelle l’identifiant à la connexion et invalide la session à la déconnexion. Les sessions applicatives sont stockées dans `var/sessions/<environnement>/`, hors des fichiers publics et de Git. Le navigateur reçoit l’identifiant dans un cookie HttpOnly et SameSite=Lax, avec Secure obligatoire en production.
+- Symfony limite les tentatives après cinq échecs par minute pour un même identifiant et une même IP. Le message public est identique pour un compte inconnu, un mauvais mot de passe ou un compte inactif.
+- La commande `app:utilisateur:creer-gerant` crée le premier gérant actif avec une saisie masquée. En dev et test, les fixtures activent les trois comptes de démonstration uniquement si `RESTAURANT_DEMO_PASSWORD` est fourni localement. Les adresses sont serveur@restaurant.example, cuisine@restaurant.example et gerant@restaurant.example. Pour mettre à jour une base de démonstration existante, charger les fixtures avec `--append`.
+- La création des employés et leur changement obligatoire de mot de passe restent prévus pour le lot 2. La désactivation, la réinitialisation et la révocation des sessions existantes restent prévues pour le lot 3.
