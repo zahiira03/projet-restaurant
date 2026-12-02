@@ -1,0 +1,13 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+@import url("base/variables.css");
+@import url("base/global.css");
+@import url("layout/structure.css");
+@import url("layout/sidebar.css");
+@import url("layout/header.css");
+@import url("components/cards.css");
+@import url("components/tables.css");
+@import url("components/badges.css");
+@import url("components/buttons.css");
+@import url("components/forms.css");
+@import url("components/alerts.css");
+@import url("./components/logo.css");

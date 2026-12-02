@@ -1,0 +1,58 @@
+<div class="restaurant-brand">
+
+    <div class="restaurant-logo">
+
+        <svg viewBox="0 0 64 64"
+             xmlns="http://www.w3.org/2000/svg"
+             aria-hidden="true">
+
+            <path d="M14 12 H33
+                     C45 12 51 18 51 28
+                     C51 36 46 41 39 43
+                     L53 53 H39
+                     L25 40 V53 H14 Z"
+                  fill="white"/>
+
+            <path d="M25 21 H33
+                     C39 21 41 24 41 28
+                     C41 32 38 34 33 34 H25 Z"
+                  fill="currentColor"/>
+
+            <!-- Fourchette -->
+            <g fill="none"
+               stroke="currentColor"
+               stroke-width="2.6"
+               stroke-linecap="round">
+
+                <path d="M18 17 V26
+                         Q18 31 22 31
+                         Q26 31 26 26
+                         V17"/>
+
+                <path d="M22 17 V49"/>
+
+            </g>
+
+            <!-- Cloche de service -->
+            <path d="M29 49
+                     A10 10 0 0 1 49 49 Z"
+                  fill="currentColor"/>
+
+            <circle cx="39" cy="38" r="1.8"
+                    fill="currentColor"/>
+
+            <path d="M28 51 H50"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"/>
+
+        </svg>
+
+    </div>
+
+    <div class="restaurant-brand-text">
+        <strong>Gestion du restaurant</strong>
+        {% if sous_titre is not defined or sous_titre != '' %}<small>{{ sous_titre|default('Back-office') }}</small>{% endif %}
+    </div>
+
+</div>

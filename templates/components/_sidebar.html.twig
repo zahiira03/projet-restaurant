@@ -1,0 +1,30 @@
+{% import 'components/_icons.html.twig' as ui %}
+{% if app.current_route starts with 'admin_' %}
+    <div class="admin-mobile-bar">
+        <button type="button" class="admin-menu-toggle button secondary" aria-controls="navigation-restaurant" aria-expanded="false">
+            {{ ui.icone('menu') }} Menu
+        </button>
+    </div>
+{% endif %}
+<nav id="navigation-restaurant" class="admin-nav" aria-label="Navigation du restaurant">
+    <div class="admin-brand">{% include 'components/_logo.html.twig' %}</div>
+    <div class="admin-links">
+        {% if app.user and not app.user.doitChangerMotDePasse() and is_granted('ROLE_GERANT') %}
+            <p class="admin-nav-label">Navigation</p>
+            {% for section, libelle in {
+                tableau_de_bord: 'Tableau de bord', ingredients: 'Ingrédients', plats: 'Plats',
+                preparations: 'Préparations', menus: 'Menus fixes', fournisseurs: 'Fournisseurs',
+                achats: 'Achats', utilisateurs: 'Utilisateurs'
+            } %}
+                {% set route = 'admin_' ~ section %}
+                {% set accueil = section in ['tableau_de_bord', 'utilisateurs'] ? route : route ~ '_liste' %}
+                <a href="{{ path(accueil) }}"{% if app.current_route == route or app.current_route starts with (route ~ '_') %} aria-current="page"{% endif %}>
+                    {{ ui.icone(section) }} {{ libelle }}
+                </a>
+            {% endfor %}
+        {% endif %}
+    </div>
+    {% if app.user %}
+        <div class="admin-nav-footer">{% include 'components/_logout.html.twig' with {avec_icone: true} only %}</div>
+    {% endif %}
+</nav>

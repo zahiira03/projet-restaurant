@@ -1,0 +1,10 @@
+{% import 'components/_icons.html.twig' as icones %}
+{% if app.user %}
+    <form method="post" action="{{ path('app_logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+        <button type="submit" class="button secondary">
+            {% if avec_icone|default(false) %}{{ icones.icone('sortie') }}{% endif %}
+            Se déconnecter
+        </button>
+    </form>
+{% endif %}

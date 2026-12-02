@@ -1,0 +1,8 @@
+.panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    overflow: auto;
+    box-shadow: 0 2px 3px #20253410;
+}
+.panel { border-radius: 1rem; }
