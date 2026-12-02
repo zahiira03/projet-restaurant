@@ -34,12 +34,13 @@ class Commande
         #[ORM\ManyToOne(targetEntity: Utilisateur::class)]
         #[ORM\JoinColumn(nullable: false)]
         private Utilisateur $saisiePar,
+        ?\DateTimeImmutable $dateCreation = null,
     ) {
         if ($numeroTable < 1) {
             throw new \InvalidArgumentException('Le numéro de table doit être positif.');
         }
 
-        $this->dateCreation = new \DateTimeImmutable();
+        $this->dateCreation = $dateCreation ?? new \DateTimeImmutable();
         $this->lignes = new ArrayCollection();
     }
 
