@@ -131,11 +131,12 @@
 - Le gérant peut définir ou effacer un seuil dans la fiche de chaque ingrédient. Il le saisit dans l’unité de référence sélectionnée, par exemple 1 000 g pour 1 kg. Les seuils sont facultatifs et les ingrédients existants n’en reçoivent aucun à la migration.
 - Le disponible reprend le stock théorique moins les réservations actives. Lorsque le disponible est strictement inférieur au seuil, le tableau affiche le disponible, le seuil et leur différence dans l’unité de référence. À égalité, aucune suggestion n’apparaît. La quantité manquante indique ce qu’il faut ajouter pour atteindre le seuil. Le gérant décide quoi commander.
 
-### 2 décembre 2026 — Catégories de plats et d2019ingrédients
+### 2 décembre 2026 — Catégories de plats et d’ingrédients
 
 - Deux catégories distinctes classent la carte et les ingrédients. Les relations sont facultatives. Seuls les articles de type ingrédient peuvent recevoir une catégorie de stock.
 - En salle, « Tous » inclut les plats sans catégorie et les menus. Les catégories filtrent les plats et « Menus » affiche les menus fixes. Le filtre agit sur le sélecteur de la commande ouverte sans modifier la table ni les lignes.
 - Dans les recettes, le filtre par catégorie se combine avec la recherche par nom. Les ingrédients sans catégorie et les préparations maison ont chacun un filtre. Les composants sélectionnés et les quantités saisies restent en place.
+
 
 
 ## Niveau 5 — Installation et démonstration
@@ -152,3 +153,20 @@ et des coûts figés. La dernière journée conserve des commandes en cours.
 Les pertes indépendantes utilisent un mouvement motivé et un disponible
 suffisant. Les statuts d’annulation de commande et de libération de réservation
 existent dans le modèle, dont le parcours d’annulation reste à livrer.
+
+
+### Présentation des espaces
+
+- Les espaces partagent une palette terracotta, gris froid et blanc et une typographie Poppins. Le gérant utilise une barre latérale commune et les équipes de salle et de cuisine un en-tête dédié. La connexion utilise une illustration dédiée.
+- Le catalogue en salle présente plats et menus sous forme de cartes. Le récapitulatif affiche les lignes, les quantités et le total des prix facturés. Le détail cuisine affiche la progression par portion. Le libellé « Prête à servir » distingue une commande confirmée en cuisine dont le service peut être lancé en salle.
+- Les filtres de salle s’appliquent aux cartes du catalogue. Dans les recettes, les filtres restent indépendants des valeurs du formulaire en cours.
+- En salle, le catalogue affiche un aperçu du stock calculé par le service de validation. La validation relit le stock sous verrou avant de réserver. Les boutons de quantité ajoutent ou retirent des lignes de brouillon existantes et regroupent leur affichage par article et prix.
+- Les onglets séparent la prise de commande, les brouillons du serveur, les commandes en cours et celles servies. La date affichée dans l'historique est celle du dernier service enregistré pour la commande.
+
+## Niveau 5 — Installation et démonstration
+
+Docker Compose exécute PHP-FPM, Nginx et MySQL. Au démarrage, l’application vérifie la base ciblée, applique les migrations et charge les fixtures en mode ajout sur une base de démonstration vide. Le volume MySQL conserve les données au redémarrage. PHPUnit utilise une base distincte.
+
+L’activité est déterministe pour une même fenêtre de 30 jours. Les réceptions, fabrications, services et inventaires passent par les services existants avec leurs dates historiques. Les ventes de menus dépendent des portions servies et des coûts figés. La dernière journée conserve des commandes en cours.
+
+Les pertes indépendantes utilisent un mouvement motivé et un disponible suffisant. Les statuts d’annulation de commande et de libération de réservation existent dans le modèle, dont le parcours d’annulation reste à livrer.
