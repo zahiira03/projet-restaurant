@@ -1,5 +1,6 @@
 {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
     {{ form_errors(form) }}
+    {{ form_row(form.categorie, {row_attr: {class: 'field'}}) }}
     {{ form_row(form.nom, {row_attr: {class: 'field'}}) }}
     {{ form_row(form.uniteReference, {row_attr: {class: 'field'}}) }}
     {{ form_row(form.seuilReapprovisionnement, {row_attr: {class: 'field'}}) }}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Security;
 
 use App\DataFixtures\RestaurantFixtures;
+use App\Entity\CategorieIngredient;
 use App\Entity\Commande;
 use App\Entity\Inventaire;
 use App\Entity\MouvementStock;
@@ -187,6 +188,64 @@ final class ConnexionTest extends WebTestCase
 
         $commande->setInputs([$this->motDePasse]);
         self::assertSame(1, $commande->execute(['email' => 'autre-gerant@restaurant.example', 'nom' => 'Autre gérant']));
+    }
+
+    public function testCategoriesGestionEtCatalogue(): void
+    {
+        $this->ouvrirEspace('gerant');
+        foreach (['plats', 'ingredients'] as $type) {
+            $url = '/admin/categories/'.$type;
+            $table = $type === 'plats' ? 'categorie_plat' : 'categorie_ingredient';
+            $this->client->request('GET', $url.'/nouvelle');
+            $this->client->submitForm('Enregistrer', ['form[nom]' => 'Catégorie test']);
+            self::assertResponseRedirects($url, 303);
+            $categorie = $this->db->fetchOne("SELECT id FROM $table WHERE nom = ?", ['Catégorie test']);
+            self::assertNotFalse($categorie);
+            $this->client->request('GET', $url.'/'.$categorie.'/modifier');
+            $this->client->submitForm('Enregistrer', ['form[nom]' => 'Catégorie renommée']);
+            self::assertResponseRedirects($url, 303);
+            self::assertSame('Catégorie renommée', $this->db->fetchOne("SELECT nom FROM $table WHERE id = ?", [$categorie]));
+        }
+
+        $f = $this->db->fetchAssociative("SELECT id, categorie_id FROM article_stock WHERE nom = 'Farine'");
+        $url = '/admin/ingredients/'.$f['id'].'/modifier';
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        $this->client->submitForm('Enregistrer', ['ingredient[categorie]' => '']);
+        self::assertResponseRedirects('/admin/ingredients', 303);
+        self::assertNull($this->db->fetchOne('SELECT categorie_id FROM article_stock WHERE id = ?', [$f['id']]));
+        $this->client->request('GET', $url);
+        $this->client->submitForm('Enregistrer', ['ingredient[categorie]' => (string) $f['categorie_id']]);
+        self::assertResponseRedirects('/admin/ingredients', 303);
+
+        $plat = $this->db->fetchAssociative("SELECT id, categorie_id FROM plat WHERE nom = 'Bolognaise'");
+        $this->client->request('GET', '/admin/plats/'.$plat['id'].'/modifier');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('select[data-composant] option[data-categorie="preparations"]');
+        $this->client->submitForm('Enregistrer', ['plat[categorie]' => '']);
+        self::assertResponseRedirects('/admin/plats', 303);
+        self::assertNull($this->db->fetchOne('SELECT categorie_id FROM plat WHERE id = ?', [$plat['id']]));
+        $this->client->request('GET', '/admin/plats/'.$plat['id'].'/modifier');
+        $this->client->submitForm('Enregistrer', ['plat[categorie]' => (string) $plat['categorie_id']]);
+        self::assertResponseRedirects('/admin/plats', 303);
+        $this->client->followRedirect();
+
+        $this->client->submitForm('Se déconnecter');
+        $this->ouvrirEspace('serveur');
+        $this->client->submitForm('Créer le brouillon', ['form[table]' => '105']);
+        $this->client->followRedirect();
+        self::assertSelectorExists('option[value="plat-'.$plat['id'].'"][data-categorie="'.$plat['categorie_id'].'"]');
+        self::assertSelectorExists('option[data-categorie="menus"]');
+        $this->client->request('GET', '/admin/categories/plats');
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testUnePreparationNePeutPasRecevoirDeCategorieIngredient(): void
+    {
+        $preparation = new ArticleStock('Préparation test', TypeArticleStock::PREPARATION, UniteReference::G);
+
+        $this->expectException(\DomainException::class);
+        $preparation->definirCategorie(new CategorieIngredient('Épicerie'));
     }
 
     public function testGerantCreeEmployeEtPremiereConnexionImposeUnNouveauMotDePasse(): void

@@ -6,6 +6,8 @@ namespace App\Form;
 
 use App\Entity\ArticleStock;
 use App\Enum\UniteReference;
+use App\Entity\CategorieIngredient;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -19,6 +21,13 @@ final class IngredientType extends AbstractType
     {
         $uniteVerrouillee = $options['unite_verrouillee'];
         $builder
+            ->add('categorie', EntityType::class, [
+                'class' => CategorieIngredient::class,
+                'label' => 'Catégorie',
+                'choice_label' => 'nom',
+                'placeholder' => 'Sans catégorie',
+                'required' => false,
+            ])
             ->add('nom', TextType::class, [
                 'label' => 'Nom de l’ingrédient',
                 'constraints' => [

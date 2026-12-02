@@ -1,5 +1,10 @@
 {% extends 'admin/layout.html.twig' %}
 
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/filtres-categories.js') }}" defer></script>
+{% endblock %}
+
 {% block contenu %}
     <div class="page-header">
         <div>
@@ -12,10 +17,17 @@
         <p class="flash" role="alert">{{ message }}</p>
     {% endfor %}
     {% if form %}
-        <div class="panel form-panel">
+        <div class="panel form-panel" data-filtrage-categories>
+            <div class="actions" aria-label="Filtrer le catalogue">
+                <button type="button" class="button" data-filtre-categorie="" aria-pressed="true">Tous</button>
+                {% for categorie in categories %}
+                    <button type="button" class="button secondary" data-filtre-categorie="{{ categorie.id }}" aria-pressed="false">{{ categorie.nom }}</button>
+                {% endfor %}
+                <button type="button" class="button secondary" data-filtre-categorie="menus" aria-pressed="false">Menus</button>
+            </div>
             {{ form_start(form) }}
                 {{ form_errors(form) }}
-                {{ form_row(form.article, {row_attr: {class: 'field'}}) }}
+                {{ form_row(form.article, {row_attr: {class: 'field'}, attr: {'data-composant': ''}}) }}
                 <button class="button" type="submit">Ajouter à la commande</button>
             {{ form_end(form) }}
         </div>

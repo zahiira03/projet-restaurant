@@ -11,6 +11,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class ArticleStock
 {
+    #[ORM\ManyToOne]
+    private ?CategorieIngredient $categorie = null;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -89,5 +92,19 @@ class ArticleStock
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getCategorie(): ?CategorieIngredient
+    {
+        return $this->categorie;
+    }
+
+    public function definirCategorie(?CategorieIngredient $categorie): void
+    {
+        if ($categorie !== null && $this->getType() !== TypeArticleStock::INGREDIENT) {
+            throw new \DomainException('Seul un ingrédient peut recevoir une catégorie.');
+        }
+
+        $this->categorie = $categorie;
     }
 }

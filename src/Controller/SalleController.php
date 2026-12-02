@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\CategoriePlat;
 use App\Entity\Commande;
 use App\Entity\LigneCommande;
 use App\Entity\Menu;
@@ -77,6 +78,9 @@ final class SalleController extends AbstractController
                         'Plats' => $em->getRepository(Plat::class)->findBy([], ['nom' => 'ASC']),
                         'Menus fixes' => $em->getRepository(Menu::class)->findBy([], ['nom' => 'ASC']),
                     ],
+                    'choice_attr' => static fn (Plat|Menu $article): array => [
+                        'data-categorie' => $article instanceof Menu ? 'menus' : (string) $article->getCategorie()?->getId(),
+                    ],
                     'choice_value' => static fn (Plat|Menu|null $article): string => $article === null
                         ? '' : ($article instanceof Plat ? 'plat-' : 'menu-').$article->getId(),
                     'choice_label' => static fn (Plat|Menu $article): string => $article->getNom().' · '
@@ -95,6 +99,7 @@ final class SalleController extends AbstractController
         return $this->render('salle/commande.html.twig', [
             'titre' => 'Table '.$commande->getNumeroTable(),
             'commande' => $commande,
+            'categories' => $editable ? $em->getRepository(CategoriePlat::class)->findBy([], ['nom' => 'ASC']) : [],
             'form' => $form,
         ]);
     }

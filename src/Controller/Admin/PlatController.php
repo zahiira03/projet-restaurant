@@ -42,6 +42,7 @@ final class PlatController extends GestionController
         $recette = $plat?->getRecette() ?? new Recette();
         $form = $this->createForm(PlatType::class, [
             'nom' => $plat?->getNom(),
+            'categorie' => $plat?->getCategorie(),
             'prix' => $plat?->getPrixCarte(),
             'composants' => $edition->composants($recette) ?: [[]],
         ]);
@@ -51,11 +52,13 @@ final class PlatController extends GestionController
                 $data = $form->getData();
                 $edition->appliquerComposants($recette, $data['composants']);
                 if ($plat === null) {
-                    $this->em->persist(new Plat($data['nom'], $data['prix'], $recette));
+                    $plat = new Plat($data['nom'], $data['prix'], $recette);
+                    $this->em->persist($plat);
                 } else {
                     $plat->modifierCarte($data['nom'], $data['prix']);
                 }
 
+                $plat->definirCategorie($data['categorie']);
                 $this->em->flush();
 
                 return true;

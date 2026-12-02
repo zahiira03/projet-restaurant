@@ -4,6 +4,7 @@
 {% block contenu %}
     <div class="page-header">
         <h1>{{ titre }}</h1>
+        <a class="button secondary" href="{{ path('admin_categories_liste', {type: 'ingredients'}) }}">Gérer les catégories</a>
         <a class="button" href="{{ path('admin_ingredients_nouveau') }}">Ajouter un ingrédient</a>
     </div>
     <div class="panel">

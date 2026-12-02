@@ -130,3 +130,9 @@
 - La marge matière cumulée additionne la part facturée moins le coût matière figé au service pour chaque portion. Si une portion servie n’a aucun coût enregistré, la marge du plat est signalée comme incomplète.
 - Le gérant peut définir ou effacer un seuil dans la fiche de chaque ingrédient. Il le saisit dans l’unité de référence sélectionnée, par exemple 1 000 g pour 1 kg. Les seuils sont facultatifs et les ingrédients existants n’en reçoivent aucun à la migration.
 - Le disponible reprend le stock théorique moins les réservations actives. Lorsque le disponible est strictement inférieur au seuil, le tableau affiche le disponible, le seuil et leur différence dans l’unité de référence. À égalité, aucune suggestion n’apparaît. La quantité manquante indique ce qu’il faut ajouter pour atteindre le seuil. Le gérant décide quoi commander.
+
+### 2 décembre 2026 — Catégories de plats et d2019ingrédients
+
+- Deux catégories distinctes classent la carte et les ingrédients. Les relations sont facultatives. Seuls les articles de type ingrédient peuvent recevoir une catégorie de stock.
+- En salle, « Tous » inclut les plats sans catégorie et les menus. Les catégories filtrent les plats et « Menus » affiche les menus fixes. Le filtre agit sur le sélecteur de la commande ouverte sans modifier la table ni les lignes.
+- Dans les recettes, le filtre par catégorie se combine avec la recherche par nom. Les ingrédients sans catégorie et les préparations maison ont chacun un filtre. Les composants sélectionnés et les quantités saisies restent en place.

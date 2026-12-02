@@ -10,6 +10,9 @@
             admin_fournisseurs_nouveau: 'Ajouter un fournisseur',
             admin_achats_nouveau: 'Saisir un achat'
         }[creation]|default('Ajouter') %}
+        {% if creation == 'admin_plats_nouveau' %}
+            <a class="button secondary" href="{{ path('admin_categories_liste', {type: 'plats'}) }}">Gérer les catégories</a>
+        {% endif %}
         <a class="button" href="{{ path(creation) }}">{{ libelleCreation }}</a>
     </div>
     <div class="panel">

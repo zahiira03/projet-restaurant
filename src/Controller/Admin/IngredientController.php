@@ -46,6 +46,7 @@ final class IngredientController extends AbstractController
             $data = $form->getData();
             $ingredient = new ArticleStock($data['nom'], TypeArticleStock::INGREDIENT, $data['uniteReference']);
             $ingredient->definirSeuilReapprovisionnement($data['seuilReapprovisionnement']);
+            $ingredient->definirCategorie($data['categorie']);
             $this->entityManager->persist($ingredient);
             $this->entityManager->flush();
             $this->addFlash('success', 'L’ingrédient a été ajouté.');
@@ -71,6 +72,7 @@ final class IngredientController extends AbstractController
         $raison = $this->raisonVerrouillage($ingredient);
         $form = $this->createForm(IngredientType::class, [
             'nom' => $ingredient->getNom(),
+            'categorie' => $ingredient->getCategorie(),
             'uniteReference' => $ingredient->getUniteReference(),
             'seuilReapprovisionnement' => $ingredient->getSeuilReapprovisionnement(),
         ], [
@@ -92,6 +94,7 @@ final class IngredientController extends AbstractController
                 }
 
                 $ingredient->renommer($data['nom']);
+                $ingredient->definirCategorie($data['categorie']);
                 $ingredient->definirSeuilReapprovisionnement($data['seuilReapprovisionnement']);
 
                 return true;

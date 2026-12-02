@@ -1,5 +1,10 @@
 {% extends 'admin/layout.html.twig' %}
 
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/filtres-categories.js') }}" defer></script>
+{% endblock %}
+
 {% block contenu %}
     <div class="page-header"><h1>{{ titre }}</h1></div>
     <div class="panel form-panel">
@@ -8,8 +13,22 @@
         {{ form_errors(form) }}
         {% for champ in form %}
             {% if champ.vars.prototype is defined %}
-                <fieldset class="collection" data-collection>
+                <fieldset class="collection" data-collection{% if champ.vars.name == 'composants' %} data-filtrage-categories{% endif %}>
                     <legend>{{ champ.vars.label }}</legend>
+                    {% if champ.vars.name == 'composants' %}
+                        <div class="field">
+                            <label>Catégorie de composant
+                                <select data-categorie-composant>
+                                    <option value="">Toutes</option>
+                                    <option value="sans-categorie">Ingrédients sans catégorie</option>
+                                    <option value="preparations">Préparations maison</option>
+                                </select>
+                            </label>
+                            <label>Rechercher un composant
+                                <input type="search" data-recherche-composant>
+                            </label>
+                        </div>
+                    {% endif %}
                     {{ form_errors(champ) }}
                     <div data-lignes>
                         {% for ligne in champ %}
