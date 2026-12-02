@@ -136,3 +136,19 @@
 - Deux catégories distinctes classent la carte et les ingrédients. Les relations sont facultatives. Seuls les articles de type ingrédient peuvent recevoir une catégorie de stock.
 - En salle, « Tous » inclut les plats sans catégorie et les menus. Les catégories filtrent les plats et « Menus » affiche les menus fixes. Le filtre agit sur le sélecteur de la commande ouverte sans modifier la table ni les lignes.
 - Dans les recettes, le filtre par catégorie se combine avec la recherche par nom. Les ingrédients sans catégorie et les préparations maison ont chacun un filtre. Les composants sélectionnés et les quantités saisies restent en place.
+
+
+## Niveau 5 — Installation et démonstration
+
+Docker Compose exécute PHP-FPM, Nginx et MySQL. Au démarrage, l’application
+vérifie la base ciblée, applique les migrations et charge les fixtures en
+mode ajout sur une base de démonstration vide. Le volume MySQL conserve
+les données au redémarrage. PHPUnit utilise une base distincte.
+
+L’activité est déterministe pour une même fenêtre de 30 jours. Les réceptions,
+fabrications, services et inventaires passent par les services existants avec
+leurs dates historiques. Les ventes de menus dépendent des portions servies
+et des coûts figés. La dernière journée conserve des commandes en cours.
+Les pertes indépendantes utilisent un mouvement motivé et un disponible
+suffisant. Les statuts d’annulation de commande et de libération de réservation
+existent dans le modèle, dont le parcours d’annulation reste à livrer.
