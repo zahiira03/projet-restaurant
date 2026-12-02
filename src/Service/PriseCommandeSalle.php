@@ -25,14 +25,25 @@ final class PriseCommandeSalle
 
     public function ajouter(int $id, Utilisateur $serveur, Plat|Menu $article): void
     {
-        $this->em->wrapInTransaction(function () use ($id, $serveur, $article): void {
+        $refus = $this->em->wrapInTransaction(function () use ($id, $serveur, $article): ?string {
             $commande = $this->brouillon($id, $serveur);
+            $cacheStock = [];
+            $apercu = $this->validation->apercu($article, $cacheStock);
+            if ($apercu['raison'] !== null) {
+                return $apercu['raison'];
+            }
+
             if ($article instanceof Plat) {
                 $commande->ajouterLigne($article->getPrixCarte(), plat: $article);
             } else {
                 $commande->ajouterLigne($article->getPrixMenu(), menu: $article);
             }
+
+            return null;
         });
+        if ($refus !== null) {
+            throw new \DomainException($refus);
+        }
     }
 
     public function retirer(int $id, int $ligneId, Utilisateur $serveur): void

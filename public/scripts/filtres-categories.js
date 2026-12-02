@@ -56,14 +56,29 @@ for (const zone of document.querySelectorAll('[data-filtrage-categories]')) {
 
     const boutons = zone.querySelectorAll('[data-filtre-categorie]');
     const select = zone.querySelector('select[data-composant]');
+    const cartes = zone.querySelectorAll('.catalogue-carte');
     for (const bouton of boutons) {
         bouton.addEventListener('click', () => {
             for (const filtre of boutons) {
                 filtre.setAttribute('aria-pressed', String(filtre === bouton));
                 filtre.classList.toggle('secondary', filtre !== bouton);
             }
-            filtrerChoix(select, (option) =>
-                !bouton.dataset.filtreCategorie || option.dataset.categorie === bouton.dataset.filtreCategorie, false);
+            const correspond = (option) =>
+                !bouton.dataset.filtreCategorie || option.dataset.categorie === bouton.dataset.filtreCategorie;
+            if (select) {
+                filtrerChoix(select, correspond, false);
+            }
+            for (const carte of cartes) {
+                const choix = carte.querySelector('input[type="radio"]');
+                carte.hidden = !correspond(choix);
+                choix.disabled = carte.hidden;
+                if (carte.hidden) {
+                    choix.checked = false;
+                }
+            }
+            for (const groupe of zone.querySelectorAll('fieldset')) {
+                groupe.hidden = !groupe.querySelector('.catalogue-carte:not([hidden])');
+            }
         });
     }
 }

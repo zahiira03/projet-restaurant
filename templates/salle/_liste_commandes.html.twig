@@ -1,0 +1,37 @@
+{% import 'components/_icons.html.twig' as ui %}
+{% import 'salle/_montants.html.twig' as prix %}
+{% set titres = {brouillons: 'Mes brouillons', cours: 'Commandes en cours', historique: 'Commandes servies'} %}
+<section class="panel salle-commandes" data-salle-liste>
+    <div class="salle-section-entete">
+        <h1>{{ titres[onglet] }}</h1>
+        <label class="salle-recherche">{{ ui.icone('recherche') }}<input type="search" data-salle-recherche aria-label="Rechercher une commande" placeholder="N° de table ou de commande"></label>
+        {% if onglet == 'historique' %}
+            <label class="salle-date">Date de service <input type="date" data-salle-date></label>
+        {% endif %}
+    </div>
+    <div class="salle-table">
+        <table>
+            <thead><tr><th scope="col">Commande</th><th scope="col">Table</th><th scope="col">{{ onglet == 'historique' ? 'Servie le' : 'Créée le' }}</th><th scope="col">Articles</th><th scope="col">Total</th><th scope="col">État</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+            {% for commande in liste %}
+                {% set services = commande.lignes|map(ligne => ligne.dateService)|filter(date => date is not null)|sort %}
+                {% set date = onglet == 'historique' ? services|last : commande.dateCreation %}
+                {% set pretes = commande.lignes|filter(ligne => ligne.dateConfirmationCuisine is not null and ligne.statut.value == 'VALIDEE') %}
+                {% set preparation = commande.lignes|filter(ligne => ligne.statutCuisine and ligne.statutCuisine.value == 'EN_PREPARATION') %}
+                <tr data-salle-commande data-numero="{{ commande.id }}" data-table="{{ commande.numeroTable }}" data-date="{{ date ? date|date('Y-m-d') : '' }}">
+                    <td><strong>#{{ commande.id }}</strong></td><td>Table {{ commande.numeroTable }}</td>
+                    <td>{{ date ? date|date('d/m/Y à H:i') : '—' }}</td>
+                    <td>{{ commande.lignes|length }}</td><td>{{ prix.total(commande.lignes) }}</td>
+                    <td><span class="status-badge">{{ onglet == 'brouillons' ? 'Brouillon' : (onglet == 'historique' ? 'Servie' : (pretes|length ? pretes|length ~ ' à servir' : (preparation|length ? 'En préparation' : 'À préparer'))) }}</span></td>
+                    <td><a class="button secondary" href="{{ path('app_salle_commande', {id: commande.id}) }}{{ pretes|length ? '#titre-recapitulatif' : '' }}">{{ ui.icone('menus') }} {{ onglet == 'brouillons' ? 'Reprendre' : (pretes|length ? 'Voir les plats prêts' : 'Consulter') }}</a></td>
+                </tr>
+            {% endfor %}
+            <tr data-salle-liste-vide{% if liste is not empty %} hidden{% endif %}><td colspan="7">Aucune commande pour cette sélection.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <footer class="salle-pagination">
+        <span data-salle-resultats aria-live="polite">{{ liste|length }} commande(s)</span>
+        <nav data-salle-pages aria-label="Pages des commandes"></nav>
+    </footer>
+</section>

@@ -13,6 +13,7 @@ use App\Entity\Utilisateur;
 use App\Enum\StatutCommande;
 use App\Service\PriseCommandeSalle;
 use App\Service\ServiceLigneCommande;
+use App\Service\ValidationLigneCommande;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -29,7 +30,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class SalleController extends AbstractController
 {
     #[Route('', name: 'app_salle', methods: ['GET', 'POST'])]
-    public function index(Request $request, EntityManagerInterface $em): Response
+    public function index(Request $request, EntityManagerInterface $em, ValidationLigneCommande $validation): Response
     {
         $serveur = $this->serveur();
         $form = $this->createFormBuilder(null, ['csrf_token_id' => 'creer_commande'])
@@ -48,16 +49,20 @@ final class SalleController extends AbstractController
         }
 
         $commandes = $em->getRepository(Commande::class);
+        $onglet = $request->query->getString('vue');
         return $this->render('salle/index.html.twig', [
             'titre' => 'Salle',
             'form' => $form,
+            'onglet' => in_array($onglet, ['brouillons', 'cours', 'historique'], true) ? $onglet : 'nouvelle',
+            'catalogue' => !in_array($onglet, ['brouillons', 'cours', 'historique'], true) ? $this->catalogue($em, $validation) : [],
+            'categories' => $em->getRepository(CategoriePlat::class)->findBy([], ['nom' => 'ASC']),
             'brouillons' => $commandes->findBy(['saisiePar' => $serveur, 'statut' => StatutCommande::BROUILLON], ['id' => 'DESC']),
             'commandes' => $commandes->findBy(['statut' => [StatutCommande::VALIDEE, StatutCommande::SERVIE]], ['id' => 'DESC']),
         ]);
     }
 
     #[Route('/commandes/{id<\d+>}', name: 'app_salle_commande', methods: ['GET', 'POST'])]
-    public function commande(int $id, Request $request, EntityManagerInterface $em, PriseCommandeSalle $salle): Response
+    public function commande(int $id, Request $request, EntityManagerInterface $em, PriseCommandeSalle $salle, ValidationLigneCommande $validation): Response
     {
         $serveur = $this->serveur();
         $commande = $em->find(Commande::class, $id) ?? throw $this->createNotFoundException();
@@ -69,14 +74,16 @@ final class SalleController extends AbstractController
         }
 
         $form = null;
+        $catalogue = [];
         if ($editable) {
+            $catalogue = $this->catalogue($em, $validation);
             $form = $this->createFormBuilder(null, ['csrf_token_id' => 'ajouter_ligne_'.$id])
                 ->add('article', ChoiceType::class, [
                     'label' => 'Plat ou menu',
-                    'placeholder' => 'Choisir un article',
+                    'expanded' => true,
                     'choices' => [
-                        'Plats' => $em->getRepository(Plat::class)->findBy([], ['nom' => 'ASC']),
-                        'Menus fixes' => $em->getRepository(Menu::class)->findBy([], ['nom' => 'ASC']),
+                        'Plats' => array_column(array_filter($catalogue, static fn (array $fiche): bool => $fiche['article'] instanceof Plat), 'article'),
+                        'Menus fixes' => array_column(array_filter($catalogue, static fn (array $fiche): bool => $fiche['article'] instanceof Menu), 'article'),
                     ],
                     'choice_attr' => static fn (Plat|Menu $article): array => [
                         'data-categorie' => $article instanceof Menu ? 'menus' : (string) $article->getCategorie()?->getId(),
@@ -90,7 +97,11 @@ final class SalleController extends AbstractController
                 ->getForm();
             $form->handleRequest($request);
             if ($form->isSubmitted() && $form->isValid()) {
-                $salle->ajouter($id, $serveur, $form->get('article')->getData());
+                try {
+                    $salle->ajouter($id, $serveur, $form->get('article')->getData());
+                } catch (\DomainException $e) {
+                    $this->addFlash('error', $e->getMessage());
+                }
 
                 return $this->retourCommande($id);
             }
@@ -99,6 +110,7 @@ final class SalleController extends AbstractController
         return $this->render('salle/commande.html.twig', [
             'titre' => 'Table '.$commande->getNumeroTable(),
             'commande' => $commande,
+            'catalogue' => $catalogue,
             'categories' => $editable ? $em->getRepository(CategoriePlat::class)->findBy([], ['nom' => 'ASC']) : [],
             'form' => $form,
         ]);
@@ -156,6 +168,27 @@ final class SalleController extends AbstractController
         }
 
         return $this->retourCommande($id);
+    }
+
+    private function catalogue(EntityManagerInterface $em, ValidationLigneCommande $validation): array
+    {
+        $fiches = $cacheStock = [];
+        foreach ([
+            'plat' => $em->getRepository(Plat::class)->findBy([], ['nom' => 'ASC']),
+            'menu' => $em->getRepository(Menu::class)->findBy([], ['nom' => 'ASC']),
+        ] as $type => $articles) {
+            foreach ($articles as $article) {
+                $fiches[$type.'-'.$article->getId()] = [
+                    'article' => $article,
+                    'menu' => $article instanceof Menu,
+                    'nom' => $article->getNom(),
+                    'categorie' => $article instanceof Plat ? $article->getCategorie() : null,
+                    'prix' => $article instanceof Plat ? $article->getPrixCarte() : $article->getPrixMenu(),
+                ] + $validation->apercu($article, $cacheStock);
+            }
+        }
+
+        return $fiches;
     }
 
     private function serveur(): Utilisateur

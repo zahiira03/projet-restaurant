@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\ArticleStock;
 use App\Entity\Commande;
 use App\Entity\LigneCommande;
+use App\Entity\Menu;
 use App\Entity\Plat;
 use App\Entity\Recette;
 use App\Entity\ReservationStock;
@@ -52,29 +53,9 @@ final class ValidationLigneCommande
                 throw new \DomainException('La validation exige une commande en brouillon et une ligne en brouillon ou en attente, sans portion déjà enregistrée.');
             }
 
-            $groupes = $this->composer($ligne);
-            $totaux = [];
-            foreach ($groupes as [$plat, $nombre, $besoins]) {
-                foreach ($besoins as $articleId => $quantite) {
-                    $precedent = $totaux[$articleId] ?? 0;
-                    if ($quantite > intdiv(PHP_INT_MAX - $precedent, $nombre)) {
-                        throw new \DomainException('Le besoin total dépasse la capacité de calcul du stock.');
-                    }
-
-                    $totaux[$articleId] = $precedent + $quantite * $nombre;
-                }
-            }
-
-            $recettes = [];
-            $ids = array_fill_keys(array_keys($totaux), true);
-            if ($ligne->getStatut() === StatutLigneCommande::BROUILLON) {
-                foreach ($this->em->getRepository(Recette::class)->findBy(['articleProduit' => array_keys($totaux)]) as $recette) {
-                    $recettes[$recette->getArticleProduit()->getId()] = $recette;
-                    foreach ($recette->getLignes() as $composant) {
-                        $ids[$composant->getArticleConsomme()->getId()] = true;
-                    }
-                }
-            }
+            $groupes = $this->composer($ligne->getPlat() ?? $ligne->getMenu());
+            $totaux = $this->totaliser($groupes);
+            [$recettes, $ids] = $this->contexteStock($totaux, $ligne->getStatut() === StatutLigneCommande::BROUILLON);
 
             // Même ordre de verrouillage que pour les réceptions et les fabrications.
             ksort($ids, SORT_NUMERIC);
@@ -86,7 +67,7 @@ final class ValidationLigneCommande
                 $disponibles[$articleId] = $this->stock->enMilliUnites($articleId, lectureVerrouillante: true);
             }
 
-            $manques = array_filter($totaux, static fn (int $quantite, int $id): bool => $quantite > $disponibles[$id], ARRAY_FILTER_USE_BOTH);
+            $manques = $this->manques($totaux, $disponibles);
             if ($manques !== []) {
                 if ($ligne->getStatut() === StatutLigneCommande::EN_ATTENTE_FABRICATION) {
                     return false;
@@ -97,12 +78,7 @@ final class ValidationLigneCommande
                     return false;
                 }
 
-                foreach ($manques as $id => $_) {
-                    if (!isset($recettes[$id])) {
-                        throw new \DomainException('Stock disponible insuffisant pour « '.$articles[$id]->getNom().' ».');
-                    }
-                }
-                throw new \DomainException('Les composants disponibles ne couvrent pas la fabrication nécessaire.');
+                throw new \DomainException($this->motifManque($manques, $recettes));
             }
 
             $portions = $besoinsParPortion = [];
@@ -164,14 +140,86 @@ final class ValidationLigneCommande
         return true;
     }
 
-    /** @return list<array{Plat, int, array<int, int>}> */
-    private function composer(LigneCommande $ligne): array
+    /** Aperçu sans réservation. La validation relit le stock sous verrou. */
+    public function apercu(Plat|Menu $article, array &$cacheStock): array
     {
-        if (($plat = $ligne->getPlat()) !== null) {
-            return [[$plat, 1, $this->besoins($plat)]];
+        try {
+            $totaux = $this->totaliser($this->composer($article));
+            [$recettes, $ids] = $this->contexteStock($totaux, true);
+            $disponibles = [];
+            foreach ($ids as $id => $_) {
+                $disponibles[$id] = $cacheStock[$id] ??= $this->stock->enMilliUnites($id);
+            }
+            $manques = $this->manques($totaux, $disponibles);
+            if ($manques === []) {
+                return ['etat' => 'Disponible', 'raison' => null];
+            }
+            if ($this->fabricable($manques, $totaux, $disponibles, $recettes)) {
+                return ['etat' => 'Disponible après fabrication', 'raison' => null];
+            }
+
+            return ['etat' => 'Indisponible', 'raison' => $this->motifManque($manques, $recettes)];
+        } catch (\DomainException $e) {
+            return ['etat' => 'Indisponible', 'raison' => $e->getMessage()];
+        }
+    }
+
+    private function totaliser(array $groupes): array
+    {
+        $totaux = [];
+        foreach ($groupes as [, $nombre, $besoins]) {
+            foreach ($besoins as $articleId => $quantite) {
+                $precedent = $totaux[$articleId] ?? 0;
+                if ($quantite > intdiv(PHP_INT_MAX - $precedent, $nombre)) {
+                    throw new \DomainException('Le besoin total dépasse la capacité de calcul du stock.');
+                }
+                $totaux[$articleId] = $precedent + $quantite * $nombre;
+            }
         }
 
-        $composition = $ligne->getMenu()->getComposition();
+        return $totaux;
+    }
+
+    private function contexteStock(array $totaux, bool $inclureFabrication): array
+    {
+        $recettes = [];
+        $ids = array_fill_keys(array_keys($totaux), true);
+        if ($inclureFabrication) {
+            foreach ($this->em->getRepository(Recette::class)->findBy(['articleProduit' => array_keys($totaux)]) as $recette) {
+                $recettes[$recette->getArticleProduit()->getId()] = $recette;
+                foreach ($recette->getLignes() as $composant) {
+                    $ids[$composant->getArticleConsomme()->getId()] = true;
+                }
+            }
+        }
+
+        return [$recettes, $ids];
+    }
+
+    private function manques(array $totaux, array $disponibles): array
+    {
+        return array_filter($totaux, static fn (int $quantite, int $id): bool => $quantite > $disponibles[$id], ARRAY_FILTER_USE_BOTH);
+    }
+
+    private function motifManque(array $manques, array $recettes): string
+    {
+        foreach ($manques as $id => $_) {
+            if (!isset($recettes[$id])) {
+                return 'Stock disponible insuffisant pour « '.$this->em->find(ArticleStock::class, $id)->getNom().' ».';
+            }
+        }
+
+        return 'Les composants disponibles ne couvrent pas la fabrication nécessaire.';
+    }
+
+    /** @return list<array{Plat, int, array<int, int>}> */
+    private function composer(Plat|Menu $article): array
+    {
+        if ($article instanceof Plat) {
+            return [[$article, 1, $this->besoins($article)]];
+        }
+
+        $composition = $article->getComposition();
         if ($composition === []) {
             throw new \DomainException('Une formule doit contenir au moins un plat.');
         }
