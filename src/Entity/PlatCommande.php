@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\StatutCuisine;
+use App\Enum\StatutLigneCommande;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -43,6 +44,28 @@ class PlatCommande
 
         $this->nomPlatCommande = $plat->getNom();
         $this->prixReference = $plat->getPrixCarte();
+    }
+
+    public function marquerPrete(): void
+    {
+        if ($this->ligneCommande->getStatut() !== StatutLigneCommande::VALIDEE) {
+            throw new \DomainException('Seule une portion validée peut être marquée prête.');
+        }
+
+        $this->statutCuisine = StatutCuisine::PRETE;
+    }
+
+    public function marquerServie(string $coutMatiere): void
+    {
+        if ($this->statutCuisine !== StatutCuisine::PRETE) {
+            throw new \DomainException('La portion doit être prête avant le service.');
+        }
+        if (!preg_match('/\A\d{1,8}(?:\.\d{1,6})?\z/', $coutMatiere)) {
+            throw new \DomainException('Le coût matière de la portion dépasse la précision autorisée.');
+        }
+
+        $this->coutMatiereAuService = $coutMatiere;
+        $this->statutCuisine = StatutCuisine::SERVIE;
     }
 
     public function getId(): ?int

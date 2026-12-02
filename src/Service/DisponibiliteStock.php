@@ -18,16 +18,23 @@ final class DisponibiliteStock
     {
         // Une validation doit lire le solde courant après avoir obtenu le verrou sur l’article.
         $verrou = $lectureVerrouillante ? ' FOR UPDATE' : '';
-        $stock = $this->db->fetchOne(
-            'SELECT COALESCE(SUM(variation_quantite), 0.000) FROM mouvement_stock WHERE article_id = ?'.$verrou,
-            [$articleId],
-        );
+        $stock = $this->soldeEnMilliUnites($articleId, $lectureVerrouillante);
         $reserve = $this->db->fetchOne(
             'SELECT COALESCE(SUM(quantite_reservee), 0.000) FROM reservation_stock WHERE article_id = ? AND statut = ?'.$verrou,
             [$articleId, StatutReservationStock::ACTIVE->value],
         );
 
-        return self::convertirEnMilliUnites((string) $stock) - self::convertirEnMilliUnites((string) $reserve);
+        return $stock - self::convertirEnMilliUnites((string) $reserve);
+    }
+
+    public function soldeEnMilliUnites(int $articleId, bool $lectureVerrouillante = false): int
+    {
+        $verrou = $lectureVerrouillante ? ' FOR UPDATE' : '';
+
+        return self::convertirEnMilliUnites((string) $this->db->fetchOne(
+            'SELECT COALESCE(SUM(variation_quantite), 0.000) FROM mouvement_stock WHERE article_id = ?'.$verrou,
+            [$articleId],
+        ));
     }
 
     public static function convertirEnMilliUnites(string $quantite): int

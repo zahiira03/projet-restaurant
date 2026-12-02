@@ -1,8 +1,8 @@
 # Décisions métier
 
-**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats, la validation des lignes avec réservation et la confirmation des fabrications du niveau 2 sont disponibles en console.
+**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats, la validation des lignes avec réservation ainsi que la confirmation des fabrications et le débit au service du niveau 2 sont disponibles en console.
 
-**Fonctionnement cible.** Le service, l’annulation, l’ajustement d’inventaire et le calcul du coût matière au service restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
+**Fonctionnement cible.** L’annulation et l’ajustement d’inventaire restent à automatiser. Les écrans de suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
 
 ### 1 décembre 2026 — Achats et stock
 
@@ -10,7 +10,7 @@
 - Les achats conservent l’unité et le montant de la facture en DH. Les mouvements utilisent l’unité de référence de l’article. Un achat de farine en kilogrammes produit ainsi une entrée exprimée en grammes. Le coût unitaire est exprimé en DH par unité de référence.
 - Le stock théorique est le solde des mouvements enregistrés. Le stock physique est la quantité relevée lors du comptage. Le disponible correspond au stock théorique moins les réservations actives. Une réservation ne crée aucun mouvement. Il y a une réservation par portion et par article.
 - Un inventaire conserve un relevé théorique et une quantité comptée par article. Un écart peut générer un seul mouvement d’ajustement. Une fabrication conserve la recette utilisée et la quantité réellement produite. Ses consommations et sa production sont des mouvements distincts.
-- Chaque mouvement rattache au plus une source. Une perte est une sortie motivée, avec une réservation associée si elle concerne une portion commandée. Les sorties du service figeront le coût matière de la portion.
+- Chaque mouvement rattache au plus une source. Une perte est une sortie motivée, avec une réservation associée si elle concerne une portion commandée. Les sorties du service figent le coût matière de la portion.
 - La commande de la table 4 reste en brouillon. La table 5 illustre une commande validée, avec les réservations d’une portion de bolognaise et sans sortie de stock avant le service.
 
 ### Disponibilité, réservation et service
@@ -70,3 +70,11 @@
 - La console enregistre le rendement réel d’un lot, puis le confirme par son identifiant. La confirmation verrouille le lot puis ses articles par identifiant croissant. Elle consomme une fois les quantités de la recette et ajoute le rendement réel dans la même transaction. Les composants doivent rester disponibles après déduction des réservations actives et avoir un coût moyen renseigné. Le mouvement de production identifie un lot déjà confirmé.
 - Le coût du mouvement de production est le coût total des composants divisé par le rendement réel, arrondi à six décimales. Le coût moyen de la préparation tient aussi compte de la valeur du stock restant, reconstruite via les mouvements valorisés si son coût moyen est absent.
 - Après la transaction de fabrication, l’application réévalue les lignes en attente dans l’ordre de leurs identifiants. Chaque ligne est validée dans sa propre transaction et ses besoins sont réservés ensemble si le disponible, après les réservations existantes, les couvre entièrement. Une ligne insuffisamment couverte reste en attente. Relancer la confirmation permet de relancer cette réévaluation sans recréer de mouvement.
+
+### Débit du stock au service
+
+- La console permet de marquer chaque portion prête, puis de confirmer manuellement la ligne en cuisine. Le service exige une commande validée et une ligne confirmée. Une seule action sert toutes les portions de la ligne. La commande devient servie quand toutes ses lignes le sont.
+- L’application verrouille la ligne, la commande et les articles concernés. Elle compare le total des sorties par article au solde des mouvements, puisque les quantités à débiter sont déjà réservées. Chaque réservation active de la ligne produit une seule sortie et passe à `CONSOMMEE`. La recette actuelle n’intervient pas dans ce calcul.
+- Si le stock est insuffisant pour couvrir toutes les réservations actives, les plus anciennes sont prioritaires pour chaque article. L’ordre d’enregistrement est donné par l’identifiant croissant de la réservation, attribué lors de son insertion sous le verrou de l’article. Pour servir une ligne, le stock doit couvrir toutes ses réservations et les réservations actives des autres lignes enregistrées avant sa dernière réservation pour le même article. Pour une formule, ce contrôle doit passer pour chaque article avant la première sortie.
+- Le coût de chaque sortie est le coût moyen pondéré de l’article au service. Si ce coût manque, l’application le reconstitue à partir des mouvements valorisés et l’enregistre. Si la valorisation reste inconnue ou hors limites, elle refuse le service. Le coût de la portion est la somme des quantités réservées multipliées par leurs coûts unitaires, arrondie à six décimales.
+- Les sorties, les réservations consommées, les statuts, la date de service et les coûts figés sont enregistrés ensemble. Une seconde confirmation conserve les mouvements, la date et le coût déjà enregistrés.

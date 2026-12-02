@@ -89,6 +89,29 @@ class LigneCommande
         $this->statutCuisine = StatutCuisine::A_PREPARER;
     }
 
+    public function confirmerCuisine(\DateTimeImmutable $date): void
+    {
+        if ($this->statut !== StatutLigneCommande::VALIDEE || $this->platsCommandes->isEmpty()
+            || !$this->platsCommandes->forAll(static fn (int $index, PlatCommande $portion): bool => $portion->getStatutCuisine() === StatutCuisine::PRETE)) {
+            throw new \DomainException('Toutes les portions de la ligne doivent être prêtes.');
+        }
+
+        $this->statutCuisine = StatutCuisine::PRETE;
+        $this->dateConfirmationCuisine ??= $date;
+    }
+
+    public function marquerServie(\DateTimeImmutable $date): void
+    {
+        if ($this->statut !== StatutLigneCommande::VALIDEE || $this->dateConfirmationCuisine === null
+            || !$this->platsCommandes->forAll(static fn (int $index, PlatCommande $portion): bool => $portion->getStatutCuisine() === StatutCuisine::SERVIE)) {
+            throw new \DomainException('La ligne doit être confirmée en cuisine et toutes ses portions doivent être servies.');
+        }
+
+        $this->statut = StatutLigneCommande::SERVIE;
+        $this->statutCuisine = StatutCuisine::SERVIE;
+        $this->dateService = $date;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

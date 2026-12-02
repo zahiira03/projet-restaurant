@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Service;
 
+use App\Entity\Fournisseur;
+use App\Entity\Achat;
 use App\Entity\ArticleStock;
 use App\Entity\Commande;
 use App\Entity\Fabrication;
@@ -15,14 +17,18 @@ use App\Entity\Plat;
 use App\Entity\Recette;
 use App\Entity\ReservationStock;
 use App\Entity\Utilisateur;
+use App\Enum\UniteAchat;
+use App\Enum\StatutAchat;
 use App\Enum\RoleUtilisateur;
 use App\Enum\StatutInventaire;
 use App\Enum\StatutReservationStock;
 use App\Enum\TypeArticleStock;
 use App\Enum\TypeMouvementStock;
 use App\Enum\UniteReference;
+use App\Service\ReceptionAchat;
 use App\Service\ConfirmationFabrication;
 use App\Service\DisponibiliteStock;
+use App\Service\ServiceLigneCommande;
 use App\Service\ValidationLigneCommande;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -257,7 +263,207 @@ final class ValidationLigneCommandeTest extends KernelTestCase
         );
     }
 
-    private function article(string $nom, string $quantite, TypeArticleStock $type = TypeArticleStock::INGREDIENT): ArticleStock
+    public function testServicePlatUtiliseLaReservationEtFigeLeCout(): void
+    {
+        $article = $this->article('Pâtes', '600');
+        $article->actualiserCoutMoyenPondere('0.020000');
+        $plat = $this->plat('Bolognaise', '55.00', [[$article, '250']]);
+        $ligne = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $this->em->flush();
+        self::assertTrue($this->validation->valider($ligne->getId()));
+        $plat->getRecette()->getLignes()[0]->modifierQuantite('500');
+        $article->actualiserCoutMoyenPondere('0.030000');
+        $this->em->flush();
+
+        $service = $this->confirmerCuisine($ligne);
+        self::assertTrue($service->servir($ligne->getId()));
+        $date = $this->db->fetchOne('SELECT date_service FROM ligne_commande WHERE id = ?', [$ligne->getId()]);
+        self::assertNotNull($date);
+        self::assertSame('SERVIE', $this->statut($ligne));
+        self::assertSame('SERVIE', $this->db->fetchOne('SELECT statut FROM commande WHERE id = ?', [$ligne->getCommande()->getId()]));
+        self::assertSame(['CONSOMMEE'], array_column($this->reservations($ligne), 'statut'));
+        self::assertSame([['variation_quantite' => '-250.000', 'cout_unitaire' => '0.030000']], $this->sortiesService($ligne));
+        self::assertSame(350000, $this->stock->enMilliUnites($article->getId()));
+
+        $article->actualiserCoutMoyenPondere('0.080000');
+        $this->em->flush();
+        self::assertFalse($service->servir($ligne->getId()));
+        self::assertCount(1, $this->sortiesService($ligne));
+        self::assertSame($date, $this->db->fetchOne('SELECT date_service FROM ligne_commande WHERE id = ?', [$ligne->getId()]));
+        self::assertSame([['statut_cuisine' => 'SERVIE', 'cout_matiere_au_service' => '7.500000']], $this->etatsPortions($ligne));
+    }
+
+    public function testServiceFormuleSertToutesLesPortionsEnUneAction(): void
+    {
+        [$ligne, $article] = $this->preparerFormulePourService();
+        $service = $this->confirmerCuisine($ligne);
+        self::assertTrue($service->servir($ligne->getId()));
+        self::assertSame([
+            ['statut_cuisine' => 'SERVIE', 'cout_matiere_au_service' => '5.000000'],
+            ['statut_cuisine' => 'SERVIE', 'cout_matiere_au_service' => '7.500000'],
+        ], $this->etatsPortions($ligne));
+        self::assertSame(['CONSOMMEE', 'CONSOMMEE', 'CONSOMMEE'], array_column($this->reservations($ligne), 'statut'));
+        self::assertCount(3, $this->sortiesService($ligne));
+        self::assertSame(0, $this->stock->soldeEnMilliUnites($article->getId()));
+    }
+
+    public function testServiceRefuseSansConfirmationCuisine(): void
+    {
+        [$ligne] = $this->preparerFormulePourService();
+        $service = self::getContainer()->get(ServiceLigneCommande::class);
+        $portion = $ligne->getPlatsCommandes()[0];
+        $service->marquerPortionPrete($ligne->getId(), $portion->getId());
+
+        try {
+            $service->confirmerCuisine($ligne->getId());
+            self::fail('La cuisine ne doit pas confirmer une formule incomplète.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('Toutes les portions', $exception->getMessage());
+        }
+
+        self::assertNull($this->db->fetchOne('SELECT date_confirmation_cuisine FROM ligne_commande WHERE id = ?', [$ligne->getId()]));
+        self::assertSame([], $this->sortiesService($ligne));
+    }
+
+    public function testServiceRefuseLeManqueDeStockSansModificationPartielle(): void
+    {
+        [$ligne, $article, $sauce] = $this->preparerFormulePourService();
+        $service = $this->confirmerCuisine($ligne);
+        $inventaire = new Inventaire(new \DateTimeImmutable(), StatutInventaire::VALIDE);
+        $ligneInventaire = $inventaire->ajouterLigne($sauce, '100', '24');
+        $this->em->persist($inventaire);
+        $this->em->persist(new MouvementStock($sauce, new \DateTimeImmutable(), TypeMouvementStock::AJUSTEMENT_INVENTAIRE, '-76', ligneInventaire: $ligneInventaire));
+        $this->em->flush();
+
+        try {
+            $service->servir($ligne->getId());
+            self::fail('La formule ne doit pas être servie avec une sauce insuffisante.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('Sauce', $exception->getMessage());
+        }
+
+        self::assertSame([], $this->sortiesService($ligne));
+        self::assertSame('VALIDEE', $this->statut($ligne));
+        self::assertNull($this->db->fetchOne('SELECT date_service FROM ligne_commande WHERE id = ?', [$ligne->getId()]));
+        self::assertSame(['ACTIVE', 'ACTIVE', 'ACTIVE'], array_column($this->reservations($ligne), 'statut'));
+        self::assertSame([
+            ['statut_cuisine' => 'PRETE', 'cout_matiere_au_service' => null],
+            ['statut_cuisine' => 'PRETE', 'cout_matiere_au_service' => null],
+        ], $this->etatsPortions($ligne));
+        self::assertSame(500000, $this->stock->soldeEnMilliUnites($article->getId()));
+        self::assertSame(24000, $this->stock->soldeEnMilliUnites($sauce->getId()));
+    }
+
+    public function testServiceProtegeLaPremiereReservationApresInventaire(): void
+    {
+        $article = $this->article('Pâtes', '500');
+        $article->actualiserCoutMoyenPondere('0.020000');
+        $plat = $this->plat('Bolognaise', '55.00', [[$article, '250']]);
+        $premiere = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $seconde = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $this->em->flush();
+
+        self::assertTrue($this->validation->valider($premiere->getId()));
+        self::assertTrue($this->validation->valider($seconde->getId()));
+        $service = $this->confirmerCuisine($premiere);
+        $this->confirmerCuisine($seconde);
+        $date = new \DateTimeImmutable();
+        $inventaire = new Inventaire($date, StatutInventaire::VALIDE);
+        $ligneInventaire = $inventaire->ajouterLigne($article, '500', '300');
+        $this->em->persist($inventaire);
+        $this->em->persist(new MouvementStock(
+            $article, $date, TypeMouvementStock::AJUSTEMENT_INVENTAIRE, '-200', ligneInventaire: $ligneInventaire,
+        ));
+        $this->em->flush();
+        self::assertSame(300000, $this->stock->soldeEnMilliUnites($article->getId()));
+
+        try {
+            $secondeServie = $service->servir($seconde->getId());
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('priorité', $exception->getMessage());
+            $secondeServie = false;
+        }
+
+        self::assertFalse($secondeServie, 'La seconde ligne ne doit pas prendre le stock de la première.');
+        self::assertSame([], $this->sortiesService($seconde));
+        self::assertSame('VALIDEE', $this->statut($seconde));
+        self::assertSame([['statut_cuisine' => 'PRETE', 'cout_matiere_au_service' => null]], $this->etatsPortions($seconde));
+        self::assertSame(['ACTIVE'], array_column($this->reservations($seconde), 'statut'));
+        self::assertNull($this->db->fetchOne('SELECT date_service FROM ligne_commande WHERE id = ?', [$seconde->getId()]));
+        self::assertSame(300000, $this->stock->soldeEnMilliUnites($article->getId()));
+
+        // Doctrine ferme le gestionnaire après le refus transactionnel.
+        self::getContainer()->get(\Doctrine\Persistence\ManagerRegistry::class)->resetManager();
+        $this->em = self::getContainer()->get(\Doctrine\Persistence\ManagerRegistry::class)->getManager();
+        $service = new ServiceLigneCommande($this->em, $this->stock);
+        self::assertTrue($service->servir($premiere->getId()));
+        self::assertSame('SERVIE', $this->statut($premiere));
+        self::assertCount(1, $this->sortiesService($premiere));
+        self::assertSame(50000, $this->stock->soldeEnMilliUnites($article->getId()));
+        $articleRecharge = $this->em->find(ArticleStock::class, $article->getId());
+        $fournisseur = new Fournisseur('Fournisseur test', 'stock@example.test');
+        $achat = new Achat($fournisseur, $date, StatutAchat::BROUILLON);
+        $achat->ajouterLigne($articleRecharge, '200', UniteAchat::G, '4.00');
+        $this->em->persist($fournisseur);
+        $this->em->persist($achat);
+        $this->em->flush();
+        (new ReceptionAchat($this->em))->receptionner($achat->getId());
+        self::assertSame(250000, $this->stock->soldeEnMilliUnites($article->getId()));
+        self::assertTrue($service->servir($seconde->getId()));
+        self::assertSame('SERVIE', $this->statut($seconde));
+        self::assertSame(['CONSOMMEE'], array_column($this->reservations($seconde), 'statut'));
+        self::assertCount(1, $this->sortiesService($seconde));
+        self::assertSame(0, $this->stock->soldeEnMilliUnites($article->getId()));
+    }
+
+    private function confirmerCuisine(LigneCommande $ligne): ServiceLigneCommande
+    {
+        $service = self::getContainer()->get(ServiceLigneCommande::class);
+        foreach ($ligne->getPlatsCommandes() as $portion) {
+            $service->marquerPortionPrete($ligne->getId(), $portion->getId());
+        }
+        $service->confirmerCuisine($ligne->getId());
+
+        return $service;
+    }
+
+    private function preparerFormulePourService(): array
+    {
+        $article = $this->article('Pâtes', '500');
+        $article->actualiserCoutMoyenPondere('0.020000');
+        $sauce = $this->article('Sauce', '100', cout: '0.100000');
+        $plat = $this->plat('Bolognaise', '55.00', [[$article, '250']]);
+        $verrine = $this->plat('Verrine', '25.00', [[$sauce, '25'], [$article, '250']]);
+        $menu = new Menu('Formule', '70.00', $plat);
+        $menu->ajouterPlat($verrine);
+        $this->em->persist($menu);
+        $ligne = $this->commande()->ajouterLigne('70.00', menu: $menu);
+        $this->em->flush();
+        self::assertTrue($this->validation->valider($ligne->getId()));
+
+        return [$ligne, $article, $sauce];
+    }
+
+    private function sortiesService(LigneCommande $ligne): array
+    {
+        return $this->db->fetchAllAssociative(
+            'SELECT m.variation_quantite, m.cout_unitaire FROM mouvement_stock m
+             JOIN reservation_stock r ON r.id = m.reservation_stock_id
+             JOIN plat_commande p ON p.id = r.plat_commande_id
+             WHERE p.ligne_commande_id = ? AND m.type = ? ORDER BY m.id',
+            [$ligne->getId(), TypeMouvementStock::SORTIE_SERVICE->value],
+        );
+    }
+
+    private function etatsPortions(LigneCommande $ligne): array
+    {
+        return $this->db->fetchAllAssociative(
+            'SELECT statut_cuisine, cout_matiere_au_service FROM plat_commande WHERE ligne_commande_id = ? ORDER BY id',
+            [$ligne->getId()],
+        );
+    }
+
+    private function article(string $nom, string $quantite, TypeArticleStock $type = TypeArticleStock::INGREDIENT, ?string $cout = null): ArticleStock
     {
         $article = new ArticleStock($nom, $type, UniteReference::G);
         $date = new \DateTimeImmutable();
@@ -266,7 +472,7 @@ final class ValidationLigneCommandeTest extends KernelTestCase
         $this->em->persist($article);
         $this->em->persist($inventaire);
         $this->em->persist(new MouvementStock(
-            $article, $date, TypeMouvementStock::AJUSTEMENT_INVENTAIRE, $quantite, ligneInventaire: $ligne,
+            $article, $date, TypeMouvementStock::AJUSTEMENT_INVENTAIRE, $quantite, $cout, ligneInventaire: $ligne,
         ));
 
         return $article;

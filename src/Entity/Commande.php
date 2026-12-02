@@ -72,6 +72,14 @@ class Commande
         $this->statut = StatutCommande::VALIDEE;
     }
 
+    public function marquerServieSiComplete(): void
+    {
+        if ($this->statut === StatutCommande::VALIDEE
+            && $this->lignes->forAll(static fn (int $index, LigneCommande $ligne): bool => $ligne->getStatut() === StatutLigneCommande::SERVIE)) {
+            $this->statut = StatutCommande::SERVIE;
+        }
+    }
+
     public function getId(): ?int
     {
         return $this->id;
