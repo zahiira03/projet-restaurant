@@ -27,7 +27,7 @@ final class PremiereConnexionSubscriber
     {
         $request = $event->getRequest();
         $route = $request->attributes->get('_route');
-        if ($request->isMethod('POST') && in_array($route, ['admin_utilisateurs', 'app_changer_mot_de_passe'], true)) {
+        if ($request->isMethod('POST') && in_array($route, ['admin_utilisateurs', 'admin_utilisateurs_reinitialiser', 'app_changer_mot_de_passe'], true)) {
             $this->profiler?->disable();
         }
 

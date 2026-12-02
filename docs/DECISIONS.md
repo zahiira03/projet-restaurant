@@ -93,9 +93,16 @@
 - La connexion et la déconnexion par POST utilisent des jetons CSRF de session. Symfony renouvelle l’identifiant à la connexion et invalide la session à la déconnexion. Les sessions applicatives sont stockées dans `var/sessions/<environnement>/`, hors des fichiers publics et de Git. Le navigateur reçoit l’identifiant dans un cookie HttpOnly et SameSite=Lax, avec Secure obligatoire en production.
 - Symfony limite les tentatives après cinq échecs par minute pour un même identifiant et une même IP. Le message public est identique pour un compte inconnu, un mauvais mot de passe ou un compte inactif.
 - La commande `app:utilisateur:creer-gerant` crée le premier gérant actif avec une saisie masquée. En dev et test, les fixtures activent les trois comptes de démonstration uniquement si `RESTAURANT_DEMO_PASSWORD` est fourni localement. Les adresses sont serveur@restaurant.example, cuisine@restaurant.example et gerant@restaurant.example. Pour mettre à jour une base de démonstration existante, charger les fixtures avec `--append`.
+
 ### Création des comptes employés
 
 - Seul un gérant peut créer un compte depuis /admin/utilisateurs. La création exige un POST protégé par CSRF, un nom, une adresse e-mail normalisée et unique, ainsi que le rôle Serveur ou Cuisine.
 - L’application génère un mot de passe temporaire aléatoire et stocke son hachage. La réponse de création l’affiche une seule fois au gérant et interdit sa mise en cache. Le gérant le transmet en privé. Le profilage Symfony est désactivé pour les POST de création et de changement de mot de passe.
 - Le compte doit choisir un mot de passe différent avant d’accéder aux pages et actions métier. Le contrôle est appliqué côté serveur avant l’exécution des contrôleurs. Le changement exige un jeton CSRF. L’application remplace le hachage, lève l’obligation et ferme la session pour demander une nouvelle connexion.
-- La désactivation des employés, la réinitialisation de leurs mots de passe et la révocation des sessions liée à ces actions restent prévues pour le lot 3.
+
+### Désactivation et réinitialisation des comptes
+
+- Le gérant peut désactiver un compte Serveur ou Cuisine depuis Utilisateurs. Le compte reste en base avec ses commandes historiques. Les actions individuelles exigent un POST et un jeton CSRF propre à l’action et au compte.
+- Le gérant peut réinitialiser le mot de passe d’un employé actif. Un nouveau mot de passe temporaire aléatoire est affiché une seule fois dans une réponse no-store, hors profilage. Seul son hachage est sauvegardé. L’employé doit le remplacer par le parcours de première connexion.
+- Symfony recharge le compte à la prochaine requête protégée. La comparaison du compte rechargé refuse une session si le compte est inactif ou si son hachage a changé. Le UserChecker refuse aussi les nouvelles connexions d’un compte inactif.
+- La commande app:utilisateur:recuperer-gerant remplace par saisie masquée le mot de passe d’un gérant actif identifié par son e-mail. Elle conserve le compte et révoque les anciennes sessions suivant la même règle.

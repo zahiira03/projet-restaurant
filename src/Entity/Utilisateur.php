@@ -6,11 +6,12 @@ namespace App\Entity;
 
 use App\Enum\RoleUtilisateur;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\EquatableInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 #[ORM\Entity]
-class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
+class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface, EquatableInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -73,6 +74,34 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         $this->changementMotDePasseRequis = false;
     }
 
+    public function desactiver(): void
+    {
+        $this->actif = false;
+    }
+
+    public function reinitialiserMotDePasse(string $hachage, bool $temporaire): void
+    {
+        if (!$this->actif || $hachage === '') {
+            throw new \DomainException('Le compte doit être actif et le hachage doit être renseigné.');
+        }
+
+        $this->motDePasseHache = $hachage;
+        $this->changementMotDePasseRequis = $temporaire;
+    }
+
+    public function isEqualTo(UserInterface $user): bool
+    {
+        if (!$user instanceof self || !$user->actif || $this->id !== $user->id
+            || $this->email !== $user->email || $this->role !== $user->role
+            || $this->motDePasseHache === null || $user->motDePasseHache === null) {
+            return false;
+        }
+
+        return hash_equals($this->motDePasseHache, $user->motDePasseHache)
+            || hash_equals($this->motDePasseHache, hash('sha256', $user->motDePasseHache))
+            || hash_equals($this->motDePasseHache, hash('crc32c', $user->motDePasseHache));
+    }
+
     public function getUserIdentifier(): string
     {
         return $this->email ?? '';
@@ -97,7 +126,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $donnees = get_mangled_object_vars($this);
         $donnees["\0".self::class."\0motDePasseHache"] = $this->motDePasseHache === null
-            ? null : hash('crc32c', $this->motDePasseHache);
+            ? null : hash('sha256', $this->motDePasseHache);
 
         return $donnees;
     }

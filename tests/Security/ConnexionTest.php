@@ -262,6 +262,132 @@ final class ConnexionTest extends WebTestCase
         self::assertSame('CUISINE', $this->compte($donnees['email'])['role']);
     }
 
+    public function testDesactivationRevoqueUneSessionEtConserveLesCommandes(): void
+    {
+        $email = 'serveur@restaurant.example';
+        $id = $this->idCompte($email);
+        $commandes = $this->db->fetchFirstColumn('SELECT id FROM commande WHERE saisie_par_id = ? ORDER BY id', [$id]);
+        self::assertNotEmpty($commandes);
+        $employe = $this->sessionIndependante($email, $this->motDePasse, '/salle');
+
+        $this->ouvrirEspace('gerant');
+        $this->actionEmploye($id, 'desactiver');
+        self::assertResponseRedirects('/admin/utilisateurs', 303);
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT actif FROM utilisateur WHERE id = ?', [$id]));
+        self::assertSame($commandes, $this->db->fetchFirstColumn('SELECT id FROM commande WHERE saisie_par_id = ? ORDER BY id', [$id]));
+
+        $employe->request('GET', '/salle');
+        self::assertSame('/login', parse_url((string) $employe->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $this->soumettreDans($employe, $email, $this->motDePasse);
+        self::assertSame('/login', parse_url((string) $employe->getResponse()->headers->get('Location'), PHP_URL_PATH));
+    }
+
+    public function testReinitialisationRevoqueUneSessionEtImposeLeChangement(): void
+    {
+        $email = 'cuisine@restaurant.example';
+        $id = $this->idCompte($email);
+        $employe = $this->sessionIndependante($email, $this->motDePasse, '/cuisine');
+
+        $this->ouvrirEspace('gerant');
+        $this->actionEmploye($id, 'reinitialiser');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+        $temporaire = $this->client->getCrawler()->filter('#mot-de-passe-temporaire')->text();
+        $compte = $this->compte($email);
+        self::assertSame(1, (int) $compte['changement_mot_de_passe_requis']);
+        self::assertTrue(password_verify($temporaire, $compte['mot_de_passe_hache']));
+        $this->client->request('GET', '/admin/utilisateurs');
+        self::assertSelectorNotExists('#mot-de-passe-temporaire');
+
+        $employe->request('GET', '/cuisine');
+        self::assertSame('/login', parse_url((string) $employe->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $this->soumettreDans($employe, $email, $this->motDePasse);
+        self::assertSame('/login', parse_url((string) $employe->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $this->soumettreDans($employe, $email, $temporaire);
+        self::assertSame('/', parse_url((string) $employe->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $employe->request('GET', '/cuisine');
+        self::assertSame('/changer-mot-de-passe', parse_url((string) $employe->getResponse()->headers->get('Location'), PHP_URL_PATH));
+    }
+
+    public function testActionsEmployeExigentPostRoleEtJetonSpecifique(): void
+    {
+        $email = 'cuisine@restaurant.example';
+        $id = $this->idCompte($email);
+        $avant = $this->compte($email);
+        $serveur = $this->sessionIndependante('serveur@restaurant.example', $this->motDePasse, '/salle');
+        $this->ouvrirEspace('gerant');
+        $page = $this->client->request('GET', '/admin/utilisateurs');
+
+        foreach (['desactiver' => 'reinitialiser', 'reinitialiser' => 'desactiver'] as $action => $autreAction) {
+            $url = '/admin/utilisateurs/'.$id.'/'.$action;
+            $jeton = $page->filter('form[action="/admin/utilisateurs/'.$id.'/'.$autreAction.'"] input[name="_token"]')->attr('value');
+            $this->client->request('GET', $url);
+            self::assertResponseStatusCodeSame(405);
+            $this->client->request('POST', $url, ['_token' => $jeton]);
+            self::assertResponseStatusCodeSame(403);
+            $serveur->request('POST', $url, ['_token' => $jeton]);
+            self::assertSame(403, $serveur->getResponse()->getStatusCode());
+        }
+        self::assertSame($avant, $this->compte($email));
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT actif FROM utilisateur WHERE id = ?', [$id]));
+    }
+
+    public function testRecuperationGerantRevoqueSesAnciennesSessions(): void
+    {
+        $email = 'gerant@restaurant.example';
+        $id = $this->idCompte($email);
+        $gerant = $this->sessionIndependante($email, $this->motDePasse, '/admin/ingredients');
+        $application = new Application(self::$kernel);
+        $commande = new CommandTester($application->find('app:utilisateur:recuperer-gerant'));
+        $nouveau = bin2hex(random_bytes(16));
+        $commande->setInputs([$nouveau]);
+        self::assertSame(0, $commande->execute(['email' => $email]));
+        self::assertStringNotContainsString($nouveau, $commande->getDisplay());
+        self::assertSame($id, $this->idCompte($email));
+
+        $gerant->request('GET', '/admin/ingredients');
+        self::assertSame('/login', parse_url((string) $gerant->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $this->soumettreDans($gerant, $email, $this->motDePasse);
+        self::assertSame('/login', parse_url((string) $gerant->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $this->soumettreDans($gerant, $email, $nouveau);
+        self::assertSame('/', parse_url((string) $gerant->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $gerant->request('GET', '/admin/ingredients');
+        self::assertSame(200, $gerant->getResponse()->getStatusCode());
+    }
+
+    private function idCompte(string $email): int
+    {
+        return (int) $this->db->fetchOne('SELECT id FROM utilisateur WHERE email = ?', [$email]);
+    }
+
+    private function actionEmploye(int $id, string $action): void
+    {
+        $url = '/admin/utilisateurs/'.$id.'/'.$action;
+        $page = $this->client->request('GET', '/admin/utilisateurs');
+        $jeton = $page->filter('form[action="'.$url.'"] input[name="_token"]')->attr('value');
+        $this->client->request('POST', $url, ['_token' => $jeton]);
+    }
+
+    private function sessionIndependante(string $email, string $motDePasse, string $espace): KernelBrowser
+    {
+        $client = new KernelBrowser(self::$kernel, ['REMOTE_ADDR' => '172.16.'.random_int(1, 254).'.'.random_int(1, 254)]);
+        $client->disableReboot();
+        self::assertCount(0, $client->getCookieJar()->all());
+        $this->soumettreDans($client, $email, $motDePasse);
+        self::assertSame('/', parse_url((string) $client->getResponse()->headers->get('Location'), PHP_URL_PATH));
+        $client->request('GET', $espace);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+
+        return $client;
+    }
+
+    private function soumettreDans(KernelBrowser $client, string $email, string $motDePasse): void
+    {
+        $page = $client->request('GET', '/login');
+        $jeton = $page->filter('input[name="_csrf_token"]')->attr('value');
+        $client->request('POST', '/login', ['_username' => $email, '_password' => $motDePasse, '_csrf_token' => $jeton]);
+    }
+
     private function compte(string $email): array|false
     {
         return $this->db->fetchAssociative(
