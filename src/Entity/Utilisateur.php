@@ -26,6 +26,9 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(options: ['default' => false])]
     private bool $actif = false;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $changementMotDePasseRequis = false;
+
     public function __construct(
         #[ORM\Column(length: 150)]
         private string $nom,
@@ -42,7 +45,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         return strtolower(trim($email));
     }
 
-    public function activerConnexion(string $email, string $motDePasseHache): void
+    public function activerConnexion(string $email, string $motDePasseHache, bool $temporaire = false): void
     {
         $email = self::normaliserEmail($email);
         if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL) || $motDePasseHache === '') {
@@ -52,6 +55,22 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         $this->email = $email;
         $this->motDePasseHache = $motDePasseHache;
         $this->actif = true;
+        $this->changementMotDePasseRequis = $temporaire;
+    }
+
+    public function doitChangerMotDePasse(): bool
+    {
+        return $this->changementMotDePasseRequis;
+    }
+
+    public function remplacerMotDePasseTemporaire(string $hachage): void
+    {
+        if (!$this->actif || !$this->changementMotDePasseRequis || $hachage === '') {
+            throw new \DomainException('Le compte ne requiert plus de changement de mot de passe.');
+        }
+
+        $this->motDePasseHache = $hachage;
+        $this->changementMotDePasseRequis = false;
     }
 
     public function getUserIdentifier(): string

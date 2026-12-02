@@ -1,0 +1,10 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <h1>{{ titre }}</h1>
+    <p>Remplacez votre mot de passe temporaire, puis reconnectez-vous avec le nouveau.</p>
+    {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <button type="submit" class="button">Enregistrer le mot de passe</button>
+    {{ form_end(form) }}
+{% endblock %}

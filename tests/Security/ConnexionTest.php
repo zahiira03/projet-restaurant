@@ -166,6 +166,132 @@ final class ConnexionTest extends WebTestCase
         self::assertSame(1, $commande->execute(['email' => 'autre-gerant@restaurant.example', 'nom' => 'Autre gérant']));
     }
 
+    public function testGerantCreeEmployeEtPremiereConnexionImposeUnNouveauMotDePasse(): void
+    {
+        $this->ouvrirEspace('gerant');
+        $email = 'nouveau@restaurant.example';
+        $this->envoyerCreation(['form[nom]' => 'Nouvel employé', 'form[email]' => 'NOUVEAU@restaurant.example', 'form[role]' => 'SERVEUR']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+        $temporaire = $this->client->getCrawler()->filter('#mot-de-passe-temporaire')->text();
+        $compte = $this->compte($email);
+        self::assertSame('SERVEUR', $compte['role']);
+        self::assertSame(1, (int) $compte['changement_mot_de_passe_requis']);
+        self::assertNotSame($temporaire, $compte['mot_de_passe_hache']);
+        self::assertTrue(password_verify($temporaire, $compte['mot_de_passe_hache']));
+        $this->client->request('GET', '/admin/utilisateurs');
+        self::assertSelectorNotExists('#mot-de-passe-temporaire');
+        $this->envoyerCreation(['form[nom]' => 'Nouvel employé', 'form[email]' => $email, 'form[role]' => 'SERVEUR']);
+        self::assertSelectorNotExists('#mot-de-passe-temporaire');
+        $this->client->submitForm('Se déconnecter');
+
+        $this->soumettre($email, $temporaire);
+        self::assertResponseRedirects('/');
+        $this->client->followRedirect();
+        self::assertResponseRedirects('/changer-mot-de-passe', 303);
+        $this->client->request('GET', '/salle');
+        self::assertResponseRedirects('/changer-mot-de-passe', 303);
+        $this->client->request('POST', '/admin/utilisateurs');
+        self::assertResponseRedirects('/changer-mot-de-passe', 303);
+        $this->client->request('GET', '/changer-mot-de-passe');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('a[href="/salle"]');
+
+        $nouveau = bin2hex(random_bytes(16));
+        $this->envoyerChangement($nouveau, 'invalide');
+        self::assertSame(1, (int) $this->compte($email)['changement_mot_de_passe_requis']);
+        $this->envoyerChangement($temporaire);
+        self::assertSelectorTextContains('main', 'différent du mot de passe temporaire');
+        self::assertSame(1, (int) $this->compte($email)['changement_mot_de_passe_requis']);
+
+        $this->envoyerChangement($nouveau);
+        self::assertResponseRedirects('/login', 303);
+        $compte = $this->compte($email);
+        self::assertSame(0, (int) $compte['changement_mot_de_passe_requis']);
+        self::assertTrue(password_verify($nouveau, $compte['mot_de_passe_hache']));
+        $this->client->request('GET', '/salle');
+        self::assertResponseRedirects('/login');
+        $this->soumettre($email, $temporaire);
+        self::assertResponseRedirects('/login');
+        $this->soumettre($email, $nouveau);
+        self::assertResponseRedirects('/');
+        $this->client->followRedirect();
+        self::assertResponseRedirects('/salle');
+    }
+
+    public static function rolesSansCreation(): iterable
+    {
+        yield 'serveur' => ['serveur'];
+        yield 'cuisine' => ['cuisine'];
+    }
+
+    #[DataProvider('rolesSansCreation')]
+    public function testLesAutresRolesNePeuventPasCreerDeCompte(string $role): void
+    {
+        $this->ouvrirEspace($role);
+        $this->client->request('GET', '/admin/utilisateurs');
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/admin/utilisateurs', ['form' => [
+            'nom' => 'Interdit', 'email' => 'interdit@restaurant.example', 'role' => 'CUISINE',
+        ]]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertFalse($this->compte('interdit@restaurant.example'));
+    }
+
+    public function testCreationVerifieChampsRoleEmailUniqueEtCsrf(): void
+    {
+        $this->ouvrirEspace('gerant');
+        $donnees = ['nom' => 'Employé test', 'email' => 'controle@restaurant.example', 'role' => 'CUISINE'];
+        foreach ([
+            [['email' => 'GERANT@restaurant.example'], 'déjà utilisée'],
+            [['role' => 'GERANT'], 'valid'],
+            [['nom' => '', 'email' => 'email-invalide'], 'valid'],
+            [['_token' => 'invalide'], 'CSRF'],
+        ] as [$variantes, $erreur]) {
+            $page = $this->client->request('GET', '/admin/utilisateurs');
+            $jeton = $page->filter('input[name="form[_token]"]')->attr('value');
+            $this->client->request('POST', '/admin/utilisateurs', ['form' => $variantes + $donnees + ['_token' => $jeton]]);
+            self::assertResponseStatusCodeSame(422);
+            self::assertSelectorTextContains('main', $erreur);
+            self::assertSelectorNotExists('#mot-de-passe-temporaire');
+            self::assertFalse($this->compte('controle@restaurant.example'));
+        }
+
+        $this->envoyerCreation(['form[nom]' => $donnees['nom'], 'form[email]' => $donnees['email'], 'form[role]' => 'CUISINE']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('CUISINE', $this->compte($donnees['email'])['role']);
+    }
+
+    private function compte(string $email): array|false
+    {
+        return $this->db->fetchAssociative(
+            'SELECT role, mot_de_passe_hache, changement_mot_de_passe_requis FROM utilisateur WHERE email = ?', [$email],
+        );
+    }
+
+    private function ouvrirEspace(string $role): void
+    {
+        $this->soumettre($role.'@restaurant.example', $this->motDePasse);
+        $this->client->followRedirect();
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+    }
+
+    private function envoyerCreation(array $champs): void
+    {
+        $this->client->request('GET', '/admin/utilisateurs');
+        $this->client->submitForm('Créer le compte', $champs);
+    }
+
+    private function envoyerChangement(string $motDePasse, ?string $jeton = null): void
+    {
+        $page = $this->client->request('GET', '/changer-mot-de-passe');
+        $jeton ??= $page->filter('input[name="form[_token]"]')->attr('value');
+        $this->client->request('POST', '/changer-mot-de-passe', ['form' => [
+            'motDePasse' => ['first' => $motDePasse, 'second' => $motDePasse], '_token' => $jeton,
+        ]]);
+    }
+
     private function soumettre(string $email, string $motDePasse, ?string $jeton = null): void
     {
         $page = $this->client->request('GET', '/login');
