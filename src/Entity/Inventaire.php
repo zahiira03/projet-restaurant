@@ -50,6 +50,15 @@ class Inventaire
         return array_values($this->lignes->toArray());
     }
 
+    public function marquerValide(): void
+    {
+        if ($this->statut !== StatutInventaire::BROUILLON || $this->lignes->isEmpty()) {
+            throw new \DomainException('Seul un inventaire en brouillon contenant des lignes peut être validé.');
+        }
+
+        $this->statut = StatutInventaire::VALIDE;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

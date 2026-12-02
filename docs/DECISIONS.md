@@ -1,8 +1,8 @@
 # Décisions métier
 
-**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats, la validation des lignes avec réservation ainsi que la confirmation des fabrications et le débit au service du niveau 2 sont disponibles en console.
+**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats, la validation des lignes avec réservation ainsi que la confirmation des fabrications et le débit au service, ainsi que la validation des inventaires du niveau 2 sont disponibles en console.
 
-**Fonctionnement cible.** L’annulation et l’ajustement d’inventaire restent à automatiser. Les écrans de suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
+**Fonctionnement cible.** L’annulation reste à automatiser. Les écrans de suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
 
 ### 1 décembre 2026 — Achats et stock
 
@@ -78,3 +78,8 @@
 - Si le stock est insuffisant pour couvrir toutes les réservations actives, les plus anciennes sont prioritaires pour chaque article. L’ordre d’enregistrement est donné par l’identifiant croissant de la réservation, attribué lors de son insertion sous le verrou de l’article. Pour servir une ligne, le stock doit couvrir toutes ses réservations et les réservations actives des autres lignes enregistrées avant sa dernière réservation pour le même article. Pour une formule, ce contrôle doit passer pour chaque article avant la première sortie.
 - Le coût de chaque sortie est le coût moyen pondéré de l’article au service. Si ce coût manque, l’application le reconstitue à partir des mouvements valorisés et l’enregistre. Si la valorisation reste inconnue ou hors limites, elle refuse le service. Le coût de la portion est la somme des quantités réservées multipliées par leurs coûts unitaires, arrondie à six décimales.
 - Les sorties, les réservations consommées, les statuts, la date de service et les coûts figés sont enregistrés ensemble. Une seconde confirmation conserve les mouvements, la date et le coût déjà enregistrés.
+
+### Validation des inventaires
+
+- La console valide par identifiant un inventaire en brouillon contenant au moins une ligne. L’application verrouille l’inventaire puis les articles à ajuster par identifiant croissant. Le statut et les mouvements sont enregistrés dans une seule transaction. Une confirmation répétée conserve le résultat de la première.
+- Chaque mouvement est daté de la validation et rattaché à la ligne de comptage. Il reprend le coût moyen de l’article s’il est connu. La validation ne recalcule pas ce coût. Une sortie qui rendrait le stock théorique négatif annule toute la validation. Les réservations restent actives même si le disponible devient négatif.
