@@ -1,0 +1,41 @@
+{% import 'components/_icons.html.twig' as ui %}
+{% import 'admin/dashboard/_format.html.twig' as format %}
+<section class="panel dashboard-carte dashboard-section" data-rentabilite>
+    <header><h2>Rentabilité des plats</h2><p>Prix facturé par portion et coûts historiques figés au service.</p></header>
+    <div class="dashboard-filtres">
+        <label class="dashboard-recherche">{{ ui.icone('recherche') }}<input type="search" data-rent-recherche placeholder="Rechercher un plat" aria-label="Rechercher un plat"></label>
+        <label>Catégorie
+            <select data-rent-categorie aria-label="Catégorie"><option value="">Toutes</option>
+                {% for categorie in ventes|map(vente => vente.categorie)|sort|reduce((noms, nom) => nom in noms ? noms : noms|merge([nom]), []) %}
+                    <option>{{ categorie }}</option>
+                {% endfor %}
+            </select>
+        </label>
+    </div>
+    <div class="dashboard-table">
+        <table id="dashboard-rentabilite">
+            <thead><tr>
+                {% for cle, nom in {nom: 'Plat', categorie: 'Catégorie', portions: 'Portions', ca: 'Chiffre d’affaires', cout: 'Coût matière', marge: 'Marge cumulée', moyenne: 'Marge par portion', taux: 'Taux de marge'} %}
+                    <th scope="col"{% if cle == 'portions' %} aria-sort="descending"{% endif %}><button type="button" data-rent-tri="{{ cle }}">{{ nom }} <span aria-hidden="true">{{ cle == 'portions' ? '↓' : '↕' }}</span></button></th>
+                {% endfor %}
+            </tr></thead>
+            <tbody>
+                {% for vente in ventes %}
+                    {% set moyenne = vente.marge is null ? null : vente.marge / vente.portions %}
+                    <tr data-rent-ligne data-nom="{{ vente.nom }}" data-categorie="{{ vente.categorie }}" data-portions="{{ vente.portions }}" data-ca="{{ vente.ca }}" data-cout="{{ vente.cout }}" data-marge="{{ vente.marge }}" data-moyenne="{{ moyenne }}" data-taux="{{ vente.marge is not null and vente.ca != 0 ? vente.marge / vente.ca : '' }}">
+                        <td><strong>{{ vente.nom }}</strong></td>
+                        <td><span class="status-badge dashboard-categorie">{{ vente.categorie }}</span></td>
+                        <td class="numeric">{{ vente.portions }}</td>
+                        <td class="numeric">{{ format.dh(vente.ca) }}</td>
+                        <td class="numeric">{{ format.dh(vente.cout) }}</td>
+                        <td class="numeric"><span class="status-badge {{ vente.marge is null ? 'dashboard-orange' : (vente.marge < 0 ? 'dashboard-rouge' : 'dashboard-vert') }}">{{ format.dh(vente.marge) }}</span></td>
+                        <td class="numeric">{{ format.dh(moyenne) }}</td>
+                        <td class="numeric">{{ format.taux(vente.marge, vente.ca) }}</td>
+                    </tr>
+                {% endfor %}
+                <tr data-rent-vide{% if ventes %} hidden{% endif %}><td colspan="8">Aucun plat à afficher pour cette sélection.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <footer class="dashboard-pagination"><span data-rent-resultats aria-live="polite">{{ ventes|length }} plat(s)</span><nav data-rent-pages aria-label="Pages de rentabilité"></nav></footer>
+</section>

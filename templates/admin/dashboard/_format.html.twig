@@ -1,0 +1,2 @@
+{% macro dh(valeur, vide = 'Coût incomplet') %}{{ valeur is null ? vide : valeur|number_format(2, ',', ' ') ~ ' DH' }}{% endmacro %}
+{% macro taux(marge, ca) %}{{ marge is null ? 'Coût incomplet' : (ca == 0 ? '—' : (100 * marge / ca)|number_format(2, ',', ' ') ~ ' %') }}{% endmacro %}

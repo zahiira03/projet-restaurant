@@ -1,0 +1,86 @@
+{% extends 'layouts/admin.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+{% import 'admin/dashboard/_format.html.twig' as format %}
+{% block stylesheets %}{{ parent() }}<link rel="stylesheet" href="{{ asset('styles/pages/dashboard.css') }}">{% endblock %}
+{% block javascripts %}{{ parent() }}<script src="{{ asset('scripts/dashboard.js') }}" defer></script>{% endblock %}
+
+{% block contenu %}
+<div class="dashboard">
+    <header class="page-header dashboard-entete">
+        <div><h1>{{ titre }}</h1><p>Suivez vos ventes, vos marges et l’activité du restaurant.</p></div>
+        <form method="get" class="dashboard-periode">
+            <label>Période <select name="periode" data-dashboard-periode>
+                {% for cle, libelle in {aujourdhui: 'Aujourd’hui', semaine: '7 derniers jours', mois: 'Ce mois', personnalisee: 'Personnalisée'} %}
+                    <option value="{{ cle }}"{% if periode == cle %} selected{% endif %}>{{ libelle }}</option>
+                {% endfor %}
+            </select></label>
+            <div class="dashboard-dates" data-dashboard-dates>
+                <label>Du <input name="debut" type="date" value="{{ debut|date('Y-m-d') }}"></label>
+                <label>Au <input name="fin" type="date" value="{{ fin|date('Y-m-d') }}"></label>
+            </div>
+            <button type="submit" class="button secondary">{{ ui.icone('filtre') }} Appliquer</button>
+        </form>
+    </header>
+    {% if erreur %}<p role="alert">{{ erreur }}</p>{% endif %}
+    <section aria-label="Indicateurs de pilotage" class="dashboard-kpis">
+        {% set couleurMarge = bilan.marge is null ? 'orange' : (bilan.marge < 0 ? 'rouge' : 'vert') %}
+        {% set kpis = [
+            ['Chiffre d’affaires', format.dh(bilan.ca), 'achats', 'terracotta', 'Portions servies'],
+            ['Coût matière', format.dh(bilan.cout), 'ingredients', 'bleu', 'Coûts figés au service'],
+            ['Marge matière', format.dh(bilan.marge), 'tableau_de_bord', couleurMarge, 'Chiffre d’affaires moins coût matière'],
+            ['Taux de marge sur ventes', format.taux(bilan.marge, bilan.ca), 'actif', couleurMarge, 'Marge / chiffre d’affaires'],
+            ['Commandes servies', commandes.nombre, 'enregistrer', 'vert', 'Entièrement servies sur la période'],
+            ['Ticket moyen', format.dh(commandes.ticket, '—'), 'menus', 'terracotta', 'Commandes entièrement servies'],
+            ['Portions servies', bilan.portions, 'couverts', 'terracotta', 'Plats seuls et menus fixes'],
+            ['Commandes en cours', service.en_cours, 'horloge', 'orange', 'État actuel']
+        ] %}
+        {% for kpi in kpis %}
+            <article class="panel dashboard-kpi dashboard-{{ kpi[3] }}">
+                <span class="dashboard-icone">{{ ui.icone(kpi[2]) }}</span>
+                <div><span>{{ kpi[0] }}</span><strong>{{ kpi[1] }}</strong><small>{{ kpi[4] }}</small></div>
+            </article>
+        {% endfor %}
+    </section>
+    <div class="dashboard-grille">
+        <section class="panel dashboard-carte">
+            <header><h2>Évolution des ventes</h2><p>Chiffre d’affaires et marge matière par jour de service.</p></header>
+            {% if courbes %}
+                <div class="dashboard-legende"><span class="dashboard-terracotta">Chiffre d’affaires</span><span class="dashboard-vert">Marge matière</span></div>
+                <svg class="dashboard-courbe" data-courbe="{{ courbes|json_encode|e('html_attr') }}" data-debut="{{ debut|date('Y-m-d') }}" data-fin="{{ fin|date('Y-m-d') }}" viewBox="0 0 640 230" role="img" aria-label="Évolution du chiffre d’affaires et de la marge matière"></svg>
+                {% if bilan.cout is null %}<p class="dashboard-note">La courbe de marge présente des interruptions les jours où des coûts manquent.</p>{% endif %}
+            {% else %}<p class="dashboard-vide">Aucune vente sur cette période.</p>{% endif %}
+        </section>
+        <section class="panel dashboard-carte">
+            <header><h2>Ventes par catégorie</h2><p>Catégories actuelles des plats servis sur la période.</p></header>
+            {% if categories and bilan.ca > 0 %}
+                <div class="dashboard-anneau">
+                    <svg data-repartition="{{ categories|json_encode|e('html_attr') }}" viewBox="0 0 120 120" role="img" aria-label="Répartition des ventes par catégorie"></svg>
+                    <span>{{ format.dh(bilan.ca) }}</span>
+                </div>
+                <ul class="dashboard-repartition">
+                    {% for categorie in categories %}<li><i data-couleur="{{ loop.index0 % 6 }}" aria-hidden="true"></i><span>{{ categorie.nom }}</span><strong>{{ format.dh(categorie.ca) }}</strong></li>{% endfor %}
+                </ul>
+            {% else %}<p class="dashboard-vide">Aucun chiffre d’affaires à répartir.</p>{% endif %}
+        </section>
+        <section class="panel dashboard-carte">
+            <header><h2>Les cinq plats les plus vendus</h2><p>Classement par portions servies, menus compris.</p></header>
+            <ol class="dashboard-classement">
+                {% for vente in ventes|slice(0, 5) %}
+                    <li><span>{{ vente.nom }}</span><progress value="{{ vente.portions }}" max="{{ ventes[0].portions }}" aria-label="{{ vente.nom }}"></progress><strong>{{ vente.portions }}</strong></li>
+                {% else %}<li class="dashboard-vide">Aucune portion servie sur cette période.</li>{% endfor %}
+            </ol>
+        </section>
+        <section class="panel dashboard-carte">
+            <header><h2>Suivi du service</h2><p>État actuel des commandes.</p></header>
+            <dl class="dashboard-liste-mesures">
+                <div><dt>Brouillons</dt><dd>{{ service.brouillons }}</dd></div>
+                <div><dt>À préparer</dt><dd class="dashboard-orange">{{ service.a_preparer }}</dd></div>
+                <div><dt>En préparation</dt><dd class="dashboard-bleu">{{ service.en_preparation }}</dd></div>
+                <div><dt>Prêtes à servir</dt><dd class="dashboard-vert">{{ service.pretes }}</dd></div>
+            </dl>
+        </section>
+    </div>
+    {% include 'admin/dashboard/_rentabilite.html.twig' with {ventes: ventes} only %}
+    {% include 'admin/dashboard/_stock_achats.html.twig' with {stocks: stocks, achats: achats} only %}
+</div>
+{% endblock %}
