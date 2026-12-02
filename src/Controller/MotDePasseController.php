@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Utilisateur;
+use App\Security\PolitiqueMotDePasse;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -17,7 +18,6 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
-use Symfony\Component\Validator\Constraints as Assert;
 
 #[IsGranted('IS_AUTHENTICATED_FULLY')]
 final class MotDePasseController extends AbstractController
@@ -28,6 +28,7 @@ final class MotDePasseController extends AbstractController
         EntityManagerInterface $em,
         UserPasswordHasherInterface $hasher,
         TokenStorageInterface $tokens,
+        PolitiqueMotDePasse $politique,
     ): Response {
         $compte = $this->getUser();
         if (!$compte instanceof Utilisateur || !$compte->doitChangerMotDePasse()) {
@@ -40,13 +41,14 @@ final class MotDePasseController extends AbstractController
                 'first_options' => ['label' => 'Nouveau mot de passe'],
                 'second_options' => ['label' => 'Confirmer le nouveau mot de passe'],
                 'options' => ['attr' => ['autocomplete' => 'new-password']],
-                'constraints' => [
-                    new Assert\NotBlank(),
-                    new Assert\Length(min: 12, max: 72, countUnit: Assert\Length::COUNT_BYTES),
-                    new Assert\Regex(pattern: '/\x00/', match: false),
-                ],
             ])->getForm();
         $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $erreur = $politique->erreur($form->get('motDePasse')->getData());
+            if ($erreur !== null) {
+                $form->addError(new FormError($erreur));
+            }
+        }
         if ($form->isSubmitted() && $form->isValid()) {
             $nouveau = $form->get('motDePasse')->getData();
             $hachageTemporaire = $compte->getPassword();

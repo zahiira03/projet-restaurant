@@ -106,3 +106,8 @@
 - Le gérant peut réinitialiser le mot de passe d’un employé actif. Un nouveau mot de passe temporaire aléatoire est affiché une seule fois dans une réponse no-store, hors profilage. Seul son hachage est sauvegardé. L’employé doit le remplacer par le parcours de première connexion.
 - Symfony recharge le compte à la prochaine requête protégée. La comparaison du compte rechargé refuse une session si le compte est inactif ou si son hachage a changé. Le UserChecker refuse aussi les nouvelles connexions d’un compte inactif.
 - La commande app:utilisateur:recuperer-gerant remplace par saisie masquée le mot de passe d’un gérant actif identifié par son e-mail. Elle conserve le compte et révoque les anciennes sessions suivant la même règle.
+
+### Règles communes pour les nouveaux mots de passe
+
+- Le changement après un mot de passe temporaire, la création du premier gérant et la récupération d’un gérant appliquent les mêmes contrôles avant le hachage. Le mot de passe doit contenir 12 à 72 octets et ne peut pas être composé uniquement d’espaces ou contenir un octet nul. Les règles existantes de non-réutilisation continuent de s’appliquer.
+- La liste de refus locale et versionnée couvre une sélection de mots de passe courants, dont password1234, des suites numériques et des variantes liées au restaurant. La comparaison ignore la casse ASCII et les espaces en bordure. Cette liste fonctionne hors ligne et couvre uniquement ses entrées. La recherche dans les fuites publiques via Have I Been Pwned est reportée.

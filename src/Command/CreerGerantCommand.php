@@ -6,6 +6,7 @@ namespace App\Command;
 
 use App\Entity\Utilisateur;
 use App\Enum\RoleUtilisateur;
+use App\Security\PolitiqueMotDePasse;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -20,6 +21,7 @@ final class CreerGerantCommand
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UserPasswordHasherInterface $hasher,
+        private readonly PolitiqueMotDePasse $politique,
     ) {
     }
 
@@ -29,8 +31,9 @@ final class CreerGerantCommand
         $question->setHidden(true);
         $question->setHiddenFallback(false);
         $motDePasse = $io->askQuestion($question);
-        if (!is_string($motDePasse) || strlen($motDePasse) < 12 || strlen($motDePasse) > 72 || str_contains($motDePasse, "\0")) {
-            $io->error('Un mot de passe de 12 à 72 octets est requis.');
+        $erreur = $this->politique->erreur($motDePasse);
+        if ($erreur !== null) {
+            $io->error($erreur);
 
             return Command::FAILURE;
         }

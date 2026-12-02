@@ -6,6 +6,7 @@ namespace App\Command;
 
 use App\Entity\Utilisateur;
 use App\Enum\RoleUtilisateur;
+use App\Security\PolitiqueMotDePasse;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\Argument;
@@ -21,6 +22,7 @@ final class RecupererGerantCommand
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UserPasswordHasherInterface $hasher,
+        private readonly PolitiqueMotDePasse $politique,
     ) {
     }
 
@@ -41,8 +43,9 @@ final class RecupererGerantCommand
         $question->setHidden(true);
         $question->setHiddenFallback(false);
         $nouveau = $io->askQuestion($question);
-        if (!is_string($nouveau) || strlen($nouveau) < 12 || strlen($nouveau) > 72 || str_contains($nouveau, "\0")) {
-            $io->error('Un mot de passe de 12 à 72 octets est requis.');
+        $erreur = $this->politique->erreur($nouveau);
+        if ($erreur !== null) {
+            $io->error($erreur);
 
             return Command::FAILURE;
         }

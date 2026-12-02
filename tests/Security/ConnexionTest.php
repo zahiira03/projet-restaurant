@@ -151,6 +151,16 @@ final class ConnexionTest extends WebTestCase
         $application = new Application(self::$kernel);
         $commande = new CommandTester($application->find('app:utilisateur:creer-gerant'));
         $email = 'premier-gerant-'.bin2hex(random_bytes(5)).'@restaurant.example';
+        $hachageExistant = $this->compte('gerant@restaurant.example')['mot_de_passe_hache'];
+        $nombreComptes = $this->db->fetchOne('SELECT COUNT(*) FROM utilisateur');
+        foreach (self::motsDePasseRefuses() as $refuse => $message) {
+            $commande->setInputs([$refuse]);
+            self::assertSame(1, $commande->execute(['email' => $email, 'nom' => 'Premier gérant']));
+            self::assertStringContainsString($message, $commande->getDisplay());
+            self::assertFalse($this->compte($email));
+            self::assertSame($nombreComptes, $this->db->fetchOne('SELECT COUNT(*) FROM utilisateur'));
+            self::assertSame($hachageExistant, $this->compte('gerant@restaurant.example')['mot_de_passe_hache']);
+        }
         $commande->setInputs([$this->motDePasse]);
         self::assertSame(0, $commande->execute(['email' => strtoupper($email), 'nom' => 'Premier gérant']));
         self::assertStringNotContainsString($this->motDePasse, $commande->getDisplay());
@@ -196,6 +206,15 @@ final class ConnexionTest extends WebTestCase
         $this->client->request('GET', '/changer-mot-de-passe');
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('a[href="/salle"]');
+
+        $hachageTemporaire = $compte['mot_de_passe_hache'];
+        foreach (self::motsDePasseRefuses() as $refuse => $message) {
+            $this->envoyerChangement($refuse);
+            self::assertResponseStatusCodeSame(422);
+            self::assertSelectorTextContains('main', $message);
+            self::assertSame($hachageTemporaire, $this->compte($email)['mot_de_passe_hache']);
+            self::assertSame(1, (int) $this->compte($email)['changement_mot_de_passe_requis']);
+        }
 
         $nouveau = bin2hex(random_bytes(16));
         $this->envoyerChangement($nouveau, 'invalide');
@@ -339,6 +358,14 @@ final class ConnexionTest extends WebTestCase
         $gerant = $this->sessionIndependante($email, $this->motDePasse, '/admin/ingredients');
         $application = new Application(self::$kernel);
         $commande = new CommandTester($application->find('app:utilisateur:recuperer-gerant'));
+        $avant = $this->compte($email);
+        foreach (self::motsDePasseRefuses() as $refuse => $message) {
+            $commande->setInputs([$refuse]);
+            self::assertSame(1, $commande->execute(['email' => $email]));
+            self::assertStringContainsString($message, $commande->getDisplay());
+            self::assertSame($avant, $this->compte($email));
+        }
+
         $nouveau = bin2hex(random_bytes(16));
         $commande->setInputs([$nouveau]);
         self::assertSame(0, $commande->execute(['email' => $email]));
@@ -353,6 +380,12 @@ final class ConnexionTest extends WebTestCase
         self::assertSame('/', parse_url((string) $gerant->getResponse()->headers->get('Location'), PHP_URL_PATH));
         $gerant->request('GET', '/admin/ingredients');
         self::assertSame(200, $gerant->getResponse()->getStatusCode());
+    }
+
+    private static function motsDePasseRefuses(): iterable
+    {
+        yield '1234' => '12 à 72 octets est requis';
+        yield 'password1234' => 'Ce mot de passe est trop courant';
     }
 
     private function idCompte(string $email): int
