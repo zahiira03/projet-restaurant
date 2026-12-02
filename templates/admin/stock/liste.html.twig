@@ -1,0 +1,24 @@
+{% extends 'admin/shared/suivi.html.twig' %}
+{% import 'admin/stock/_format.html.twig' as format %}
+
+{% block contenu %}
+    <div class="page-header gestion-entete"><div><h1>{{ titre }}</h1><p>Suivez les soldes, les réservations et le stock disponible.</p></div></div>
+    {% include 'admin/shared/_suivi_kpis.html.twig' with {kpis: [
+        ['Articles suivis', articles|length, 'stock'],
+        ['Disponible positif', articles|filter(a => a.disponible > 0)|length, 'enregistrer', 'normal'],
+        ['Stock faible', articles|filter(a => a.etat == 'faible')|length, 'horloge', 'faible'],
+        ['En rupture', articles|filter(a => a.disponible <= 0)|length, 'alerte', 'rupture']
+    ]} only %}
+    {% set etats = {normal: 'Stock normal', faible: 'Stock faible', rupture: 'Rupture', non_couvert: 'Réservations non couvertes'} %}
+    {% set unites = {G: 'g', ML: 'ml', PIECE: 'pièce'} %}
+    {% set lignes = articles|map(a => {
+        cellules: [a.nom, a.type == 'INGREDIENT' ? 'Ingrédient' : 'Préparation', a.categorie ?? 'Sans catégorie', unites[a.unite], format.quantite(a.theorique), format.quantite(a.reserve), format.quantite(a.disponible), etats[a.etat]],
+        badges: {7: [a.etat, a.etat == 'non_couvert' ? 'alerte' : false]},
+        url: path('admin_stock_mouvements', {id: a.id}), action: 'Historique des mouvements', icone_action: 'historique'
+    }) %}
+    {% include 'admin/shared/_liste.html.twig' with {
+        lignes: lignes, sansStat: true,
+        colonnes: ['Article', 'Type', 'Catégorie', 'Unité', 'Stock théorique', 'Réservé', 'Disponible', 'État'],
+        filtres: {Type: 1, Catégorie: 2, État: 7}
+    } only %}
+{% endblock %}

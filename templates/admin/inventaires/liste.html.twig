@@ -1,0 +1,23 @@
+{% extends 'admin/shared/suivi.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+{% block contenu %}
+    <div class="page-header gestion-entete">
+        <div><h1>{{ titre }}</h1><p>Enregistrez les comptages et consultez les écarts par article.</p></div>
+        <a class="button" href="{{ path('admin_inventaires_nouveau') }}">{{ ui.icone('plus') }} Nouvel inventaire</a>
+    </div>
+    {% set valides = inventaires|filter(item => item.statut.value == 'VALIDE') %}
+    {% include 'admin/shared/_suivi_kpis.html.twig' with {kpis: [
+        ['Inventaires', inventaires|length, 'inventaires'],
+        ['En brouillon', inventaires|length - valides|length, 'horloge', 'faible'],
+        ['Validés', valides|length, 'enregistrer', 'normal'],
+        ['Dernier comptage validé', valides ? (valides|first).dateComptage|date('d/m/Y') : '—', 'historique']
+    ]} only %}
+    {% set lignes = inventaires|map(item => {
+        cellules: ['#' ~ item.id, item.dateComptage|date('d/m/Y H:i'), item.motif ?? '—', item.lignes|filter(l => l.quantitePhysique is not null)|length, item.lignes|filter(l => l.quantitePhysique is not null and l.quantitePhysique != l.quantiteTheorique)|length, item.statut.value == 'VALIDE' ? 'Validé' : 'Brouillon'],
+        date: item.dateComptage|date('Y-m-d'), badges: {5: [item.statut.value == 'VALIDE' ? 'normal' : 'faible']},
+        url: path('admin_inventaires_fiche', {id: item.id}), action: item.statut.value == 'VALIDE' ? 'Consulter' : 'Reprendre', icone_action: 'inventaires'
+    }) %}
+    {% include 'admin/shared/_liste.html.twig' with {lignes: lignes, sansStat: true, periode: true,
+        colonnes: ['Référence', 'Date', 'Motif', 'Articles comptés', 'Articles avec écart', 'Statut'], filtres: {Statut: 5}
+    } only %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends 'admin/shared/suivi.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+{% import 'admin/stock/_format.html.twig' as format %}
+
+{% block contenu %}
+    {% set unite = {G: 'g', ML: 'ml', PIECE: 'pièce'}[article.unite] %}
+    <div class="page-header gestion-entete">
+        <div><h1>{{ titre }}</h1><p>{{ article.type == 'INGREDIENT' ? 'Ingrédient' : 'Préparation' }} · {{ article.categorie ?? 'Sans catégorie' }} · {{ unite }}</p></div>
+        <a class="button secondary" href="{{ path('admin_stock_liste') }}">{{ ui.icone('retour') }} État du stock</a>
+    </div>
+    {% include 'admin/shared/_suivi_kpis.html.twig' with {kpis: [
+        ['Stock théorique', format.quantite(article.theorique) ~ ' ' ~ unite, 'stock'],
+        ['Quantité réservée', format.quantite(article.reserve) ~ ' ' ~ unite, 'inventaires'],
+        ['Stock disponible', format.quantite(article.disponible) ~ ' ' ~ unite, 'enregistrer', article.etat]
+    ]} only %}
+    <h2>Historique des mouvements</h2>
+    {% set types = {ENTREE_ACHAT: 'Réception dʼachat', CONSOMMATION_FABRICATION: 'Consommation de fabrication', PRODUCTION_FABRICATION: 'Production de fabrication', AJUSTEMENT_INVENTAIRE: 'Ajustement dʼinventaire', SORTIE_SERVICE: 'Sortie de service', PERTE: 'Perte'} %}
+    {% set lignes = [] %}
+    {% for mouvement in mouvements %}
+        {% set reference = mouvement.ligneAchat ? 'Achat #' ~ mouvement.ligneAchat.achat.id :
+            (mouvement.fabrication ? 'Fabrication #' ~ mouvement.fabrication.id :
+            (mouvement.ligneInventaire ? 'Inventaire #' ~ mouvement.ligneInventaire.inventaire.id :
+            (mouvement.reservationStock ? 'Commande #' ~ mouvement.reservationStock.platCommande.ligneCommande.commande.id : mouvement.motifPerte))) %}
+        {% set couleur = mouvement.type.value == 'AJUSTEMENT_INVENTAIRE' ? 'ajustement' : (mouvement.variationQuantite > 0 ? 'normal' : 'rupture') %}
+        {% set lignes = lignes|merge([{
+            cellules: [mouvement.date|date('d/m/Y H:i'), types[mouvement.type.value], (mouvement.variationQuantite > 0 ? '+' : '') ~ format.quantite(mouvement.variationQuantite) ~ ' ' ~ unite, mouvement.coutUnitaire is null ? '—' : mouvement.coutUnitaire|number_format(6, ',', ' ') ~ ' DH/' ~ unite, reference ?? '—'],
+            date: mouvement.date|date('Y-m-d'), badges: {1: [couleur]}
+        }]) %}
+    {% endfor %}
+    {% include 'admin/shared/_liste.html.twig' with {
+        lignes: lignes, sansStat: true, sansActions: true, periode: true,
+        colonnes: ['Date', 'Type de mouvement', 'Quantité', 'Coût unitaire', 'Référence'],
+        filtres: {'Type de mouvement': 1}
+    } only %}
+{% endblock %}

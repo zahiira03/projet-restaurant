@@ -14,7 +14,7 @@
             {% for section, libelle in {
                 tableau_de_bord: 'Tableau de bord', ingredients: 'Ingrédients', plats: 'Plats',
                 preparations: 'Préparations', menus: 'Menus fixes', fournisseurs: 'Fournisseurs',
-                achats: 'Achats', utilisateurs: 'Utilisateurs'
+                achats: 'Achats', utilisateurs: 'Utilisateurs', stock: 'État du stock', inventaires: 'Inventaires'
             } %}
                 {% set route = 'admin_' ~ section %}
                 {% set accueil = section in ['tableau_de_bord', 'utilisateurs'] ? route : route ~ '_liste' %}
