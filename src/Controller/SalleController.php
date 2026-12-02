@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Commande;
+use App\Entity\LigneCommande;
 use App\Entity\Menu;
 use App\Entity\Plat;
 use App\Entity\Utilisateur;
 use App\Enum\StatutCommande;
 use App\Service\PriseCommandeSalle;
+use App\Service\ServiceLigneCommande;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -120,6 +122,32 @@ final class SalleController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         } catch (RetryableException) {
             $this->addFlash('error', 'Le stock est en cours de mise à jour. Réessayez la validation.');
+        }
+
+        return $this->retourCommande($id);
+    }
+
+    #[Route('/commandes/{id<\d+>}/lignes/{ligneId<\d+>}/servir', name: 'app_salle_servir', methods: ['POST'])]
+    public function servir(int $id, int $ligneId, Request $request, EntityManagerInterface $em, ServiceLigneCommande $service): Response
+    {
+        $serveur = $this->serveur();
+        $this->verifierJeton($request, 'servir_ligne_'.$id.'_'.$ligneId);
+        $ligne = $em->find(LigneCommande::class, $ligneId);
+        if ($ligne === null || $ligne->getCommande()->getId() !== $id) {
+            throw $this->createNotFoundException();
+        }
+        // Le brouillon reste privé, même lorsque certaines de ses lignes sont réservées.
+        if ($ligne->getCommande()->getStatut() === StatutCommande::BROUILLON
+            && $ligne->getCommande()->getSaisiePar()->getId() !== $serveur->getId()) {
+            throw $this->createAccessDeniedException();
+        }
+
+        try {
+            $this->addFlash('success', $service->servir($ligneId) ? 'Ligne servie.' : 'Cette ligne est déjà servie.');
+        } catch (\DomainException $e) {
+            $this->addFlash('error', $e->getMessage());
+        } catch (RetryableException) {
+            $this->addFlash('error', 'Le stock est en cours de mise à jour. Réessayez le service.');
         }
 
         return $this->retourCommande($id);

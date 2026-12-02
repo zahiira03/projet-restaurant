@@ -1,0 +1,26 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <div class="page-header"><h1>{{ titre }}</h1></div>
+    <div class="actions" style="align-items: start">
+        {% for libelle, cartes in colonnes %}
+            <section class="panel form-panel" style="flex: 1 1 15rem">
+                <h2>{{ libelle }}</h2>
+                {% for carte in cartes %}
+                    <article class="panel form-panel">
+                        <h3>Table {{ carte.commande.numeroTable }} · Commande {{ carte.commande.id }}</h3>
+                        <p><time datetime="{{ carte.commande.dateCreation|date('c') }}">{{ carte.commande.dateCreation|date('H:i') }}</time></p>
+                        <ul>
+                            {% for plat, quantite in carte.plats %}
+                                <li>{{ quantite }} × {{ plat }}</li>
+                            {% endfor %}
+                        </ul>
+                        <a class="button secondary" href="{{ path('app_cuisine_commande', {id: carte.commande.id}) }}">Voir le détail</a>
+                    </article>
+                {% else %}
+                    <p>Aucune commande.</p>
+                {% endfor %}
+            </section>
+        {% endfor %}
+    </div>
+{% endblock %}

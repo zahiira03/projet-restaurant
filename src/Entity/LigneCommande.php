@@ -89,6 +89,16 @@ class LigneCommande
         $this->statutCuisine = StatutCuisine::A_PREPARER;
     }
 
+    public function commencerPreparation(): void
+    {
+        if ($this->statut !== StatutLigneCommande::VALIDEE) {
+            throw new \DomainException('Seule une ligne réservée peut être préparée.');
+        }
+        if ($this->statutCuisine === StatutCuisine::A_PREPARER) {
+            $this->statutCuisine = StatutCuisine::EN_PREPARATION;
+        }
+    }
+
     public function confirmerCuisine(\DateTimeImmutable $date): void
     {
         if ($this->statut !== StatutLigneCommande::VALIDEE || $this->platsCommandes->isEmpty()

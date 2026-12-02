@@ -1,0 +1,61 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block contenu %}
+    <div class="page-header">
+        <div>
+            <h1>{{ titre }} · Commande {{ commande.id }}</h1>
+            <p>{{ pretes }} sur {{ total }} portions prêtes</p>
+        </div>
+        <a class="button secondary" href="{{ path('app_cuisine') }}">Retour au Kanban</a>
+    </div>
+    {% for message in app.flashes('error') %}
+        <p class="flash" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% if aConfirmer > 0 %}
+        <div class="actions">
+            {% if lignes|filter(ligne => ligne.statutCuisine.value == 'A_PREPARER') is not empty %}
+                <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'demarrer'}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('cuisine_demarrer_' ~ commande.id) }}">
+                    <button type="submit" class="button secondary">Lancer la préparation</button>
+                </form>
+            {% endif %}
+            <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'confirmer'}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('cuisine_confirmer_' ~ commande.id) }}">
+                <button type="submit" class="button"{% if pretes != total or total == 0 %} disabled{% endif %}>Commande prête</button>
+            </form>
+        </div>
+    {% elseif total > 0 %}
+        <p class="status-badge">Confirmée en cuisine</p>
+    {% endif %}
+    {% for ligne in commande.lignes %}
+        {% if ligne.statut.value == 'EN_ATTENTE_FABRICATION' %}
+            <p>{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }} · Disponible après fabrication</p>
+        {% endif %}
+    {% endfor %}
+    {% for ligne in lignes %}
+        <section class="panel form-panel">
+            <h2>{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }}</h2>
+            <table>
+                <thead><tr><th>Portion</th><th>État</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for portion in ligne.platsCommandes %}
+                    <tr>
+                        <td>{{ portion.nomPlatCommande }} · Portion {{ loop.index }}</td>
+                        <td>{{ portion.statutCuisine.value == 'PRETE' ? 'Prête' : 'À terminer' }}</td>
+                        <td>
+                            {% if portion.statutCuisine.value != 'PRETE' %}
+                                <form method="post" action="{{ path('app_cuisine_portion_prete', {id: commande.id, ligneId: ligne.id, portionId: portion.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('cuisine_portion_' ~ commande.id ~ '_' ~ ligne.id ~ '_' ~ portion.id) }}">
+                                    <button type="submit" class="button secondary">Marquer prête</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    {% else %}
+        <p>Aucune portion à préparer.</p>
+    {% endfor %}
+{% endblock %}

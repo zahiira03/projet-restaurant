@@ -41,10 +41,4 @@ final class ConnexionController extends AbstractController
             default => throw $this->createAccessDeniedException(),
         });
     }
-
-    #[Route('/cuisine', name: 'app_cuisine', methods: ['GET'])]
-    public function cuisine(): Response
-    {
-        return $this->render('security/espace.html.twig', ['titre' => 'Cuisine']);
-    }
 }

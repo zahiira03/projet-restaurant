@@ -27,11 +27,39 @@ final class ServiceLigneCommande
     ) {
     }
 
+    /** @param list<int> $lignes */
+    public function commencerPreparation(array $lignes): void
+    {
+        $this->agirSurLignesCuisine($lignes, static fn (LigneCommande $ligne) => $ligne->commencerPreparation());
+    }
+
+    /** @param list<int> $lignes */
+    public function confirmerLignesCuisine(array $lignes): void
+    {
+        $date = new \DateTimeImmutable();
+        $this->agirSurLignesCuisine($lignes, static fn (LigneCommande $ligne) => $ligne->confirmerCuisine($date));
+    }
+
+    private function agirSurLignesCuisine(array $lignes, callable $action): void
+    {
+        if ($lignes === []) {
+            throw new \DomainException('Aucune ligne réservée à traiter.');
+        }
+        sort($lignes, SORT_NUMERIC);
+        $this->em->wrapInTransaction(function () use ($lignes, $action): void {
+            foreach ($lignes as $id) {
+                $action($this->verrouillerLigne($id));
+            }
+        });
+    }
+
     public function marquerPortionPrete(int $ligneId, int $portionId): void
     {
         $this->em->wrapInTransaction(function () use ($ligneId, $portionId): void {
-            foreach ($this->verrouillerLigne($ligneId)->getPlatsCommandes() as $portion) {
+            $ligne = $this->verrouillerLigne($ligneId);
+            foreach ($ligne->getPlatsCommandes() as $portion) {
                 if ($portion->getId() === $portionId) {
+                    $ligne->commencerPreparation();
                     $portion->marquerPrete();
 
                     return;
@@ -44,9 +72,7 @@ final class ServiceLigneCommande
 
     public function confirmerCuisine(int $ligneId): void
     {
-        $this->em->wrapInTransaction(function () use ($ligneId): void {
-            $this->verrouillerLigne($ligneId)->confirmerCuisine(new \DateTimeImmutable());
-        });
+        $this->confirmerLignesCuisine([$ligneId]);
     }
 
     /** Retourne false lorsque la ligne a déjà été servie. */

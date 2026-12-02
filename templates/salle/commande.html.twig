@@ -22,7 +22,7 @@
     {% endif %}
     <div class="panel">
         <table class="admin-table">
-            <thead><tr><th>Article</th><th>Prix</th><th>État</th>{% if form %}<th>Action</th>{% endif %}</tr></thead>
+            <thead><tr><th>Article</th><th>Prix</th><th>État</th><th>Action</th></tr></thead>
             <tbody>
             {% set etats = {'BROUILLON': 'Brouillon', 'EN_ATTENTE_FABRICATION': 'Disponible après fabrication', 'VALIDEE': 'Réservée', 'SERVIE': 'Servie', 'ANNULEE': 'Annulée'} %}
             {% for ligne in commande.lignes %}
@@ -30,19 +30,28 @@
                     <td>{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }}</td>
                     <td>{{ ligne.prixFacture }} DH</td>
                     <td><span class="status-badge">{{ etats[ligne.statut.value] }}</span></td>
-                    {% if form %}
-                        <td class="table-action">
-                            {% if ligne.statut.value == 'BROUILLON' %}
+                    <td class="table-action">
+                            {% if form and ligne.statut.value == 'BROUILLON' %}
                                 <form method="post" action="{{ path('app_salle_retirer', {id: commande.id, ligneId: ligne.id}) }}">
                                     <input type="hidden" name="_token" value="{{ csrf_token('retirer_ligne_' ~ commande.id ~ '_' ~ ligne.id) }}">
                                     <button type="submit" class="button secondary">Retirer</button>
                                 </form>
+                            {% elseif ligne.statut.value == 'VALIDEE' %}
+                                {% if commande.statut.value != 'VALIDEE' %}
+                                    <span>Service bloqué : {{ commande.lignes|filter(item => item.statut.value == 'EN_ATTENTE_FABRICATION') is not empty ? 'fabrication en attente' : 'commande en attente de validation' }}.</span>
+                                {% elseif ligne.dateConfirmationCuisine is null %}
+                                    <span>Service bloqué : confirmation cuisine requise.</span>
+                                {% else %}
+                                    <form method="post" action="{{ path('app_salle_servir', {id: commande.id, ligneId: ligne.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('servir_ligne_' ~ commande.id ~ '_' ~ ligne.id) }}">
+                                        <button type="submit" class="button">Servir</button>
+                                    </form>
+                                {% endif %}
                             {% endif %}
-                        </td>
-                    {% endif %}
+                    </td>
                 </tr>
             {% else %}
-                <tr><td colspan="{{ form ? 4 : 3 }}">Aucune ligne.</td></tr>
+                <tr><td colspan="4">Aucune ligne.</td></tr>
             {% endfor %}
             </tbody>
         </table>

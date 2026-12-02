@@ -117,3 +117,9 @@
 - Un serveur actif peut créer un brouillon en indiquant un numéro de table positif. Seul l’auteur consulte, modifie et valide ce brouillon. Les serveurs actifs peuvent consulter les commandes validées ou servies. Les actions de modification exigent un POST et un jeton CSRF.
 - Chaque ligne représente un plat ou un menu fixe. Le prix est repris de la carte côté serveur à l’ajout de la ligne. Seules les lignes encore en brouillon peuvent être retirées par l’auteur.
 - La validation en salle applique les règles de stock du niveau 2 aux lignes dans une même transaction. Une rupture qui empêche la validation annule les changements de cette tentative et affiche la cause. Une ligne réalisable après fabrication affiche « Disponible après fabrication ». Les autres lignes couvertes peuvent être réservées dans cette même validation et la commande reste en brouillon jusqu’à ce que toutes ses lignes soient validées.
+
+### Suivi cuisine et service en salle
+
+- Le Kanban présente une carte par commande ayant des lignes réservées à servir. Il affiche les portions regroupées par plat. La fiche détaille chaque portion, y compris dans les menus fixes. Une commande passe en préparation quand la cuisine lance le travail ou marque une première portion prête.
+- La cuisine confirme ensemble les lignes réservées encore à servir, dans une transaction. Chaque portion concernée doit être prête. Une préparation encore en attente de fabrication est affichée à part. Le service reste bloqué tant que la commande entière n’est pas validée.
+- Tout serveur actif peut servir une ligne confirmée d’une commande validée, quel que soit son auteur. Le bouton appelle le service transactionnel du niveau 2 pour débiter les réservations, servir toutes les portions de la ligne et figer leur coût matière. Une seconde confirmation conserve le résultat. Les actions cuisine et salle sont protégées par rôle, POST et CSRF.

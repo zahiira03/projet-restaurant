@@ -8,6 +8,7 @@ use App\DataFixtures\RestaurantFixtures;
 use App\Entity\Recette;
 use App\Entity\Plat;
 use App\Entity\ArticleStock;
+use App\Entity\Menu;
 use App\Entity\Utilisateur;
 use App\Enum\UniteReference;
 use App\Enum\TypeArticleStock;
@@ -488,6 +489,89 @@ final class ConnexionTest extends WebTestCase
         self::assertSelectorTextContains('main', 'Disponible après fabrication');
         self::assertSame(['VALIDEE', 'EN_ATTENTE_FABRICATION'], $this->db->fetchFirstColumn('SELECT statut FROM ligne_commande WHERE commande_id = ? ORDER BY id', [$id]));
         self::assertSame('BROUILLON', $this->db->fetchOne('SELECT statut FROM commande WHERE id = ?', [$id]));
+    }
+
+    public function testCuisineEtServiceFormuleParDeuxServeurs(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $autre = new Utilisateur('Serveur B', RoleUtilisateur::SERVEUR);
+        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
+        $autre->activerConnexion('service-b@restaurant.example', $hasher->hashPassword($autre, $this->motDePasse));
+        $em->persist($autre);
+        $plat = $em->getRepository(Plat::class)->findOneBy(['nom' => 'Bolognaise']);
+        $menu = new Menu('Formule double test', '100.00', $plat, 2);
+        $em->persist($menu);
+        $em->flush();
+
+        $this->ouvrirEspace('serveur');
+        $this->client->submitForm('Créer le brouillon', ['form[table]' => '94']);
+        $url = parse_url((string) $this->client->getResponse()->headers->get('Location'), PHP_URL_PATH);
+        $id = (int) basename($url);
+        $this->client->followRedirect();
+        $this->client->submitForm('Ajouter à la commande', ['form[article]' => 'menu-'.$menu->getId()]);
+        $this->client->followRedirect();
+        $this->client->submitForm('Valider la commande');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('main', 'confirmation cuisine requise');
+        self::assertSame(0, $this->client->getCrawler()->selectButton('Servir')->count());
+
+        $ligne = (int) $this->db->fetchOne('SELECT id FROM ligne_commande WHERE commande_id = ?', [$id]);
+        $servir = $url.'/lignes/'.$ligne.'/servir';
+        $b = $this->sessionIndependante('service-b@restaurant.example', $this->motDePasse, '/salle');
+        $b->request('POST', $servir, ['_token' => 'invalide']);
+        self::assertSame(403, $b->getResponse()->getStatusCode());
+        $sessionB = $b->getSession();
+        $jetonDirect = bin2hex(random_bytes(32));
+        $sessionB->set('_csrf/servir_ligne_'.$id.'_'.$ligne, $jetonDirect);
+        $sessionB->save();
+        $b->request('POST', $servir, ['_token' => $jetonDirect]);
+        $b->followRedirect();
+        self::assertStringContainsString('la cuisine doit confirmer', $b->getCrawler()->filter('[role="alert"]')->text());
+        $sorties = 'SELECT COUNT(*) FROM mouvement_stock m JOIN reservation_stock r ON r.id=m.reservation_stock_id
+                    JOIN plat_commande p ON p.id=r.plat_commande_id WHERE p.ligne_commande_id=?';
+        self::assertSame(0, (int) $this->db->fetchOne($sorties, [$ligne]));
+        $cuisine = $this->sessionIndependante('cuisine@restaurant.example', $this->motDePasse, '/cuisine');
+        self::assertStringContainsString('2 × Bolognaise', $cuisine->getCrawler()->filter('main')->text());
+        $fiche = '/cuisine/commandes/'.$id;
+        $page = $cuisine->request('GET', $fiche);
+        $confirmer = $fiche.'/confirmer';
+        $jeton = $page->filter('form[action="'.$confirmer.'"] input')->attr('value');
+        self::assertTrue($page->selectButton('Commande prête')->getNode(0)->hasAttribute('disabled'));
+        $b->request('POST', $confirmer, ['_token' => $jeton]);
+        self::assertSame(403, $b->getResponse()->getStatusCode());
+        $cuisine->request('POST', $confirmer, ['_token' => 'invalide']);
+        self::assertSame(403, $cuisine->getResponse()->getStatusCode());
+        $cuisine->request('POST', $confirmer, ['_token' => $jeton]);
+        $cuisine->followRedirect();
+        self::assertStringContainsString('Toutes les portions', $cuisine->getCrawler()->filter('[role="alert"]')->text());
+        self::assertNull($this->db->fetchOne('SELECT date_confirmation_cuisine FROM ligne_commande WHERE id = ?', [$ligne]));
+
+        $cuisine->submitForm('Lancer la préparation');
+        $cuisine->followRedirect();
+        self::assertSame('EN_PREPARATION', $this->db->fetchOne('SELECT statut_cuisine FROM ligne_commande WHERE id = ?', [$ligne]));
+        for ($reste = 2; $reste > 0; --$reste) {
+            $cuisine->submit($cuisine->getCrawler()->selectButton('Marquer prête')->first()->form());
+            $cuisine->followRedirect();
+        }
+        self::assertFalse($cuisine->getCrawler()->selectButton('Commande prête')->getNode(0)->hasAttribute('disabled'));
+        $cuisine->submitForm('Commande prête');
+        $cuisine->followRedirect();
+        self::assertStringContainsString('Confirmée en cuisine', $cuisine->getCrawler()->filter('main')->text());
+
+        $page = $b->request('GET', $url);
+        $jetonService = $page->filter('form[action="'.$servir.'"] input')->attr('value');
+
+        for ($essai = 0; $essai < 2; ++$essai) {
+            $b->request('POST', $servir, ['_token' => $jetonService]);
+            $b->followRedirect();
+            self::assertStringContainsString($essai === 0 ? 'Ligne servie.' : 'Cette ligne est déjà servie.', $b->getCrawler()->filter('main')->text());
+            self::assertSame(6, (int) $this->db->fetchOne($sorties, [$ligne]));
+        }
+        self::assertSame(['SERVIE', 'SERVIE'], $this->db->fetchFirstColumn('SELECT statut_cuisine FROM plat_commande WHERE ligne_commande_id = ? ORDER BY id', [$ligne]));
+        $couts = $this->db->fetchFirstColumn('SELECT cout_matiere_au_service FROM plat_commande WHERE ligne_commande_id = ? ORDER BY id', [$ligne]);
+        self::assertCount(2, $couts);
+        self::assertGreaterThan(0, (float) $couts[0]);
+        self::assertSame($couts[0], $couts[1]);
     }
 
     private static function motsDePasseRefuses(): iterable
