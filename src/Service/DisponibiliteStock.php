@@ -27,6 +27,13 @@ final class DisponibiliteStock
             [$articleId, StatutReservationStock::ACTIVE->value],
         );
 
-        return (int) str_replace('.', '', (string) $stock) - (int) str_replace('.', '', (string) $reserve);
+        return self::convertirEnMilliUnites((string) $stock) - self::convertirEnMilliUnites((string) $reserve);
+    }
+
+    public static function convertirEnMilliUnites(string $quantite): int
+    {
+        [$unites, $fraction] = explode('.', $quantite, 2) + ['', ''];
+
+        return (int) ($unites.str_pad($fraction, 3, '0'));
     }
 }

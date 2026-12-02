@@ -1,8 +1,8 @@
 # Décisions métier
 
-**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats et la validation des lignes avec réservation du niveau 2 sont disponibles en console.
+**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats, la validation des lignes avec réservation et la confirmation des fabrications du niveau 2 sont disponibles en console.
 
-**Fonctionnement cible.** La fabrication, le service, l’annulation, l’ajustement d’inventaire et le calcul du coût matière au service restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
+**Fonctionnement cible.** Le service, l’annulation, l’ajustement d’inventaire et le calcul du coût matière au service restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
 
 ### 1 décembre 2026 — Achats et stock
 
@@ -61,5 +61,12 @@
 
 - La commande console valide une ligne en brouillon, pour un plat seul ou une formule. La commande devient validée quand toutes ses lignes le sont. Une ligne déjà validée conserve ses portions et ses réservations lors d’une nouvelle confirmation.
 - Les quantités d’un même article sont regroupées par portion, puis additionnées sur toute la ligne pour le contrôle de disponibilité. Une préparation stockée est réservée comme article de stock. Ses propres composants ne sont pas réservés par la validation du plat.
-- S’il manque un composant, la ligne reste en brouillon et aucune portion ni réservation n’est créée. La mise en attente et la réévaluation après fabrication viendront avec le lot Fabrications.
+- En cas de manque, aucune portion ni réservation n’est créée. La ligne reste en brouillon si la fabrication des préparations manquantes ne suffit pas à couvrir ses besoins ou si les composants nécessaires ne sont pas disponibles.
 - Les éléments d’une formule sont parcourus dans l’ordre de leurs identifiants de composition. Les portions sont enregistrées dans cet ordre, qui sert à départager les restes égaux lors de la répartition du prix facturé.
+
+### Fabrications et réévaluation du disponible
+
+- Une ligne passe en attente si tous les manques concernent des préparations dont les composants sont déjà disponibles en stock. L’application vérifie les besoins directs de la ligne et les besoins cumulés des lots entiers calculés au rendement prévu. Les composants de fabrication ne sont pas réservés à cette étape.
+- La console enregistre le rendement réel d’un lot, puis le confirme par son identifiant. La confirmation verrouille le lot puis ses articles par identifiant croissant. Elle consomme une fois les quantités de la recette et ajoute le rendement réel dans la même transaction. Les composants doivent rester disponibles après déduction des réservations actives et avoir un coût moyen renseigné. Le mouvement de production identifie un lot déjà confirmé.
+- Le coût du mouvement de production est le coût total des composants divisé par le rendement réel, arrondi à six décimales. Le coût moyen de la préparation tient aussi compte de la valeur du stock restant, reconstruite via les mouvements valorisés si son coût moyen est absent.
+- Après la transaction de fabrication, l’application réévalue les lignes en attente dans l’ordre de leurs identifiants. Chaque ligne est validée dans sa propre transaction et ses besoins sont réservés ensemble si le disponible, après les réservations existantes, les couvre entièrement. Une ligne insuffisamment couverte reste en attente. Relancer la confirmation permet de relancer cette réévaluation sans recréer de mouvement.

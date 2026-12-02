@@ -8,6 +8,7 @@ use App\Entity\ArticleStock;
 use App\Entity\Commande;
 use App\Entity\LigneCommande;
 use App\Entity\Plat;
+use App\Entity\Recette;
 use App\Entity\ReservationStock;
 use App\Enum\StatutCommande;
 use App\Enum\StatutLigneCommande;
@@ -24,7 +25,7 @@ final class ValidationLigneCommande
     ) {
     }
 
-    /** Retourne false si la ligne est déjà validée. */
+    /** Retourne false si la ligne est déjà validée ou reste en attente. */
     public function valider(int $ligneId): bool
     {
         return $this->em->wrapInTransaction(function () use ($ligneId): bool {
@@ -38,8 +39,8 @@ final class ValidationLigneCommande
             }
 
             $commande = $this->em->find(Commande::class, $ligne->getCommande()->getId(), LockMode::PESSIMISTIC_WRITE);
-            if ($commande->getStatut() !== StatutCommande::BROUILLON || $ligne->getStatut() !== StatutLigneCommande::BROUILLON || $ligne->getPlatsCommandes() !== []) {
-                throw new \DomainException('La validation exige une ligne et une commande en brouillon, sans portion déjà enregistrée.');
+            if ($commande->getStatut() !== StatutCommande::BROUILLON || !in_array($ligne->getStatut(), [StatutLigneCommande::BROUILLON, StatutLigneCommande::EN_ATTENTE_FABRICATION], true) || $ligne->getPlatsCommandes() !== []) {
+                throw new \DomainException('La validation exige une commande en brouillon et une ligne en brouillon ou en attente, sans portion déjà enregistrée.');
             }
 
             $groupes = $this->composer($ligne);
@@ -55,15 +56,44 @@ final class ValidationLigneCommande
                 }
             }
 
-            // Même ordre de verrouillage que pour les réceptions d’achat.
-            ksort($totaux, SORT_NUMERIC);
-            $articles = [];
-            foreach ($totaux as $articleId => $quantite) {
-                $article = $this->em->find(ArticleStock::class, $articleId, LockMode::PESSIMISTIC_WRITE);
-                $articles[$articleId] = $article;
-                if ($this->stock->enMilliUnites($articleId, lectureVerrouillante: true) < $quantite) {
-                    throw new \DomainException('Stock disponible insuffisant pour « '.$article->getNom().' ».');
+            $recettes = [];
+            $ids = array_fill_keys(array_keys($totaux), true);
+            if ($ligne->getStatut() === StatutLigneCommande::BROUILLON) {
+                foreach ($this->em->getRepository(Recette::class)->findBy(['articleProduit' => array_keys($totaux)]) as $recette) {
+                    $recettes[$recette->getArticleProduit()->getId()] = $recette;
+                    foreach ($recette->getLignes() as $composant) {
+                        $ids[$composant->getArticleConsomme()->getId()] = true;
+                    }
                 }
+            }
+
+            // Même ordre de verrouillage que pour les réceptions et les fabrications.
+            ksort($ids, SORT_NUMERIC);
+            $articles = $disponibles = [];
+            foreach ($ids as $articleId => $_) {
+                $articles[$articleId] = $this->em->find(ArticleStock::class, $articleId, LockMode::PESSIMISTIC_WRITE);
+            }
+            foreach ($ids as $articleId => $_) {
+                $disponibles[$articleId] = $this->stock->enMilliUnites($articleId, lectureVerrouillante: true);
+            }
+
+            $manques = array_filter($totaux, static fn (int $quantite, int $id): bool => $quantite > $disponibles[$id], ARRAY_FILTER_USE_BOTH);
+            if ($manques !== []) {
+                if ($ligne->getStatut() === StatutLigneCommande::EN_ATTENTE_FABRICATION) {
+                    return false;
+                }
+                if ($this->fabricable($manques, $totaux, $disponibles, $recettes)) {
+                    $ligne->attendreFabrication();
+
+                    return false;
+                }
+
+                foreach ($manques as $id => $_) {
+                    if (!isset($recettes[$id])) {
+                        throw new \DomainException('Stock disponible insuffisant pour « '.$articles[$id]->getNom().' ».');
+                    }
+                }
+                throw new \DomainException('Les composants disponibles ne couvrent pas la fabrication nécessaire.');
             }
 
             $portions = $besoinsParPortion = [];
@@ -96,6 +126,33 @@ final class ValidationLigneCommande
 
             return true;
         });
+    }
+
+    private function fabricable(array $manques, array $totaux, array $disponibles, array $recettes): bool
+    {
+        $restants = $disponibles;
+        foreach ($totaux as $id => $quantite) {
+            $restants[$id] -= $quantite;
+        }
+        foreach ($manques as $id => $_) {
+            $recette = $recettes[$id] ?? null;
+            if ($recette === null || $recette->getLignes() === []) {
+                return false;
+            }
+
+            $rendement = DisponibiliteStock::convertirEnMilliUnites($recette->getRendementPrevu());
+            $lots = intdiv(-$restants[$id] - 1, $rendement) + 1;
+            foreach ($recette->getLignes() as $composant) {
+                $articleId = $composant->getArticleConsomme()->getId();
+                $quantite = DisponibiliteStock::convertirEnMilliUnites($composant->getQuantite());
+                if ($restants[$articleId] < 0 || intdiv($restants[$articleId], $quantite) < $lots) {
+                    return false;
+                }
+                $restants[$articleId] -= $quantite * $lots;
+            }
+        }
+
+        return true;
     }
 
     /** @return list<array{Plat, int, array<int, int>}> */

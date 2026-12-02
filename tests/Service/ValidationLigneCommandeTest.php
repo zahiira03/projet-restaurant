@@ -6,6 +6,7 @@ namespace App\Tests\Service;
 
 use App\Entity\ArticleStock;
 use App\Entity\Commande;
+use App\Entity\Fabrication;
 use App\Entity\Inventaire;
 use App\Entity\LigneCommande;
 use App\Entity\Menu;
@@ -20,6 +21,7 @@ use App\Enum\StatutReservationStock;
 use App\Enum\TypeArticleStock;
 use App\Enum\TypeMouvementStock;
 use App\Enum\UniteReference;
+use App\Service\ConfirmationFabrication;
 use App\Service\DisponibiliteStock;
 use App\Service\ValidationLigneCommande;
 use Doctrine\DBAL\Connection;
@@ -141,6 +143,118 @@ final class ValidationLigneCommandeTest extends KernelTestCase
             'SELECT part_prix_facture FROM plat_commande WHERE ligne_commande_id = ? ORDER BY id', [$ligne->getId()],
         ));
         self::assertSame(997, $this->stock->enMilliUnites($article->getId()));
+    }
+
+    public function testFabricationSuffisanteReserveLaLigneSansDoubleMouvement(): void
+    {
+        [$ligne, $ancienne, $pates, $fabrication] = $this->preparerScenarioFabrication('300');
+        $service = self::getContainer()->get(ConfirmationFabrication::class);
+
+        self::assertTrue($service->confirmer($fabrication->getId()));
+        self::assertFalse($service->confirmer($fabrication->getId()));
+        self::assertSame('VALIDEE', $this->statut($ligne));
+        self::assertSame(1, $this->portions($ligne));
+        self::assertSame('250.000', $this->reservations($ligne)[0]['quantite_reservee']);
+        self::assertSame('250.000', $this->reservations($ancienne)[0]['quantite_reservee']);
+        self::assertSame(0, $this->stock->enMilliUnites($pates->getId()));
+        self::assertSame('0.028000', $this->db->fetchOne('SELECT cout_moyen_pondere FROM article_stock WHERE id = ?', [$pates->getId()]));
+        self::assertSame([
+            ['variation_quantite' => '-500.000', 'cout_unitaire' => '0.020000'],
+            ['variation_quantite' => '300.000', 'cout_unitaire' => '0.033333'],
+        ], $this->mouvementsFabrication($fabrication));
+    }
+
+    public function testFabricationInsuffisantePreserveLesReservationsExistantes(): void
+    {
+        [$ligne, $ancienne, $pates, $fabrication] = $this->preparerScenarioFabrication('200');
+        $service = self::getContainer()->get(ConfirmationFabrication::class);
+
+        self::assertTrue($service->confirmer($fabrication->getId()));
+        self::assertSame('EN_ATTENTE_FABRICATION', $this->statut($ligne));
+        self::assertSame(0, $this->portions($ligne));
+        self::assertSame([], $this->reservations($ligne));
+        self::assertSame('ACTIVE', $this->reservations($ancienne)[0]['statut']);
+        self::assertSame(150000, $this->stock->enMilliUnites($pates->getId()));
+        self::assertSame('0.050000', $this->mouvementsFabrication($fabrication)[1]['cout_unitaire']);
+    }
+
+    public function testComposantsInsuffisantsLaissentLaLigneEnBrouillon(): void
+    {
+        $pates = $this->article('Pâtes cuites', '200', TypeArticleStock::PREPARATION);
+        $patesSeches = $this->article('Pâtes sèches', '499');
+        $recette = new Recette($pates, '300');
+        $recette->ajouterComposant($patesSeches, '500');
+        $this->em->persist($recette);
+        $plat = $this->plat('Bolognaise', '55.00', [[$pates, '250']]);
+        $ligne = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $this->em->flush();
+
+        $this->assertRefusSansReservation($ligne, 'fabrication');
+    }
+
+    public function testConfirmationAnnuleLesMouvementsSiUnComposantManque(): void
+    {
+        $produit = $this->article('Préparation', '200', TypeArticleStock::PREPARATION);
+        $produit->actualiserCoutMoyenPondere('0.020000');
+        $disponible = $this->article('Composant disponible', '500');
+        $disponible->actualiserCoutMoyenPondere('0.020000');
+        $insuffisant = $this->article('Composant insuffisant', '49');
+        $recette = new Recette($produit, '300');
+        $recette->ajouterComposant($disponible, '500');
+        $recette->ajouterComposant($insuffisant, '50');
+        $this->em->persist($recette);
+        $fabrication = new Fabrication($recette, new \DateTimeImmutable(), '300');
+        $this->em->persist($fabrication);
+        $this->em->flush();
+
+        try {
+            self::getContainer()->get(ConfirmationFabrication::class)->confirmer($fabrication->getId());
+            self::fail('La fabrication aurait dû être refusée.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('Composant insuffisant', $exception->getMessage());
+        }
+
+        self::assertSame([], $this->mouvementsFabrication($fabrication));
+        self::assertSame(500000, $this->stock->enMilliUnites($disponible->getId()));
+        self::assertSame(200000, $this->stock->enMilliUnites($produit->getId()));
+        self::assertSame('0.020000', $this->db->fetchOne('SELECT cout_moyen_pondere FROM article_stock WHERE id = ?', [$produit->getId()]));
+    }
+
+    /** @return array{LigneCommande, LigneCommande, ArticleStock, Fabrication} */
+    private function preparerScenarioFabrication(string $rendement): array
+    {
+        $pates = $this->article('Pâtes cuites', '200', TypeArticleStock::PREPARATION);
+        $pates->actualiserCoutMoyenPondere('0.020000');
+        $patesSeches = $this->article('Pâtes sèches', '500');
+        $patesSeches->actualiserCoutMoyenPondere('0.020000');
+        $recette = new Recette($pates, '300');
+        $recette->ajouterComposant($patesSeches, '500');
+        $this->em->persist($recette);
+        $plat = $this->plat('Bolognaise', '55.00', [[$pates, '250']]);
+        $ancienne = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $portion = $ancienne->ajouterPortion($plat, '55.00');
+        $ancienne->marquerValidee();
+        $this->em->persist(new ReservationStock($portion, $pates, '250', StatutReservationStock::ACTIVE));
+        $ligne = $this->commande()->ajouterLigne('55.00', plat: $plat);
+        $fabrication = new Fabrication($recette, new \DateTimeImmutable(), $rendement);
+        $this->em->persist($fabrication);
+        $this->em->flush();
+
+        self::assertSame(-50000, $this->stock->enMilliUnites($pates->getId()));
+        self::assertFalse($this->validation->valider($ligne->getId()));
+        self::assertSame('EN_ATTENTE_FABRICATION', $this->statut($ligne));
+        self::assertSame(0, $this->portions($ligne));
+        self::assertSame([], $this->reservations($ligne));
+
+        return [$ligne, $ancienne, $pates, $fabrication];
+    }
+
+    private function mouvementsFabrication(Fabrication $fabrication): array
+    {
+        return $this->db->fetchAllAssociative(
+            'SELECT variation_quantite, cout_unitaire FROM mouvement_stock WHERE fabrication_id = ? ORDER BY id',
+            [$fabrication->getId()],
+        );
     }
 
     private function article(string $nom, string $quantite, TypeArticleStock $type = TypeArticleStock::INGREDIENT): ArticleStock

@@ -70,6 +70,15 @@ class LigneCommande
         return array_values($this->platsCommandes->toArray());
     }
 
+    public function attendreFabrication(): void
+    {
+        if ($this->statut !== StatutLigneCommande::BROUILLON || !$this->platsCommandes->isEmpty()) {
+            throw new \LogicException('Seule une ligne en brouillon sans portion peut être mise en attente.');
+        }
+
+        $this->statut = StatutLigneCommande::EN_ATTENTE_FABRICATION;
+    }
+
     public function marquerValidee(): void
     {
         if (!in_array($this->statut, [StatutLigneCommande::BROUILLON, StatutLigneCommande::EN_ATTENTE_FABRICATION], true) || $this->platsCommandes->isEmpty()) {
