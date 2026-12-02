@@ -54,6 +54,20 @@ class Achat
         return array_values($this->lignes->toArray());
     }
 
+    public function marquerReceptionne(\DateTimeImmutable $date): void
+    {
+        if (!in_array($this->statut, [StatutAchat::BROUILLON, StatutAchat::COMMANDE], true)) {
+            throw new \DomainException('Seul un achat en brouillon ou commandé peut être réceptionné.');
+        }
+
+        if ($this->lignes->isEmpty() || $date < $this->dateAchat) {
+            throw new \DomainException('La réception exige au moins une ligne et une date cohérente.');
+        }
+
+        $this->statut = StatutAchat::RECEPTIONNE;
+        $this->dateReception = $date;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

@@ -33,6 +33,15 @@ class ReservationStock
         }
     }
 
+    public function consommer(): void
+    {
+        if ($this->statut !== StatutReservationStock::ACTIVE) {
+            throw new \DomainException('La réservation doit être active au service.');
+        }
+
+        $this->statut = StatutReservationStock::CONSOMMEE;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

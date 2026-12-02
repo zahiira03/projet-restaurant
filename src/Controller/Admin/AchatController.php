@@ -24,6 +24,7 @@ final class AchatController extends GestionController
                 'cellules' => [$achat->getFournisseur()->getNom(), $achat->getDateAchat()->format('d/m/Y'), $achat->getStatut()->libelle()],
                 'url' => $this->generateUrl('admin_achats_detail', ['id' => $achat->getId()]),
                 'action' => 'Voir le détail',
+                'statut' => $achat->getStatut()->value,
             ];
         }
 

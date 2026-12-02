@@ -70,6 +70,15 @@ class LigneCommande
         return array_values($this->platsCommandes->toArray());
     }
 
+    public function attendreFabrication(): void
+    {
+        if ($this->statut !== StatutLigneCommande::BROUILLON || !$this->platsCommandes->isEmpty()) {
+            throw new \LogicException('Seule une ligne en brouillon sans portion peut être mise en attente.');
+        }
+
+        $this->statut = StatutLigneCommande::EN_ATTENTE_FABRICATION;
+    }
+
     public function marquerValidee(): void
     {
         if (!in_array($this->statut, [StatutLigneCommande::BROUILLON, StatutLigneCommande::EN_ATTENTE_FABRICATION], true) || $this->platsCommandes->isEmpty()) {
@@ -78,6 +87,29 @@ class LigneCommande
 
         $this->statut = StatutLigneCommande::VALIDEE;
         $this->statutCuisine = StatutCuisine::A_PREPARER;
+    }
+
+    public function confirmerCuisine(\DateTimeImmutable $date): void
+    {
+        if ($this->statut !== StatutLigneCommande::VALIDEE || $this->platsCommandes->isEmpty()
+            || !$this->platsCommandes->forAll(static fn (int $index, PlatCommande $portion): bool => $portion->getStatutCuisine() === StatutCuisine::PRETE)) {
+            throw new \DomainException('Toutes les portions de la ligne doivent être prêtes.');
+        }
+
+        $this->statutCuisine = StatutCuisine::PRETE;
+        $this->dateConfirmationCuisine ??= $date;
+    }
+
+    public function marquerServie(\DateTimeImmutable $date): void
+    {
+        if ($this->statut !== StatutLigneCommande::VALIDEE || $this->dateConfirmationCuisine === null
+            || !$this->platsCommandes->forAll(static fn (int $index, PlatCommande $portion): bool => $portion->getStatutCuisine() === StatutCuisine::SERVIE)) {
+            throw new \DomainException('La ligne doit être confirmée en cuisine et toutes ses portions doivent être servies.');
+        }
+
+        $this->statut = StatutLigneCommande::SERVIE;
+        $this->statutCuisine = StatutCuisine::SERVIE;
+        $this->dateService = $date;
     }
 
     public function getId(): ?int

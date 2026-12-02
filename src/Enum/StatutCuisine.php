@@ -9,4 +9,5 @@ enum StatutCuisine: string
     case A_PREPARER = 'A_PREPARER';
     case EN_PREPARATION = 'EN_PREPARATION';
     case PRETE = 'PRETE';
+    case SERVIE = 'SERVIE';
 }

@@ -1,8 +1,8 @@
 # Décisions métier
 
-**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration.
+**État actuel.** Le niveau 1 couvre le modèle, les contraintes en base, les fixtures et le back-office de gestion. Le verrouillage des unités décrit ci-dessous est en place. Les exemples de réception, de fabrication, d’inventaire et de réservation illustrent les données de démonstration. La réception des achats, la validation des lignes avec réservation ainsi que la confirmation des fabrications et le débit au service, ainsi que la validation des inventaires du niveau 2 sont disponibles en console.
 
-**Fonctionnement cible.** Les règles transactionnelles de disponibilité, de réception, de fabrication, de service, d’annulation et d’inventaire, ainsi que les calculs de coût et de répartition du prix, restent à automatiser. Le suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
+**Fonctionnement cible.** L’annulation reste à automatiser. Les écrans de suivi cuisine, les alertes de marge et les droits du gérant restent à implémenter.
 
 ### 1 décembre 2026 — Achats et stock
 
@@ -10,7 +10,7 @@
 - Les achats conservent l’unité et le montant de la facture en DH. Les mouvements utilisent l’unité de référence de l’article. Un achat de farine en kilogrammes produit ainsi une entrée exprimée en grammes. Le coût unitaire est exprimé en DH par unité de référence.
 - Le stock théorique est le solde des mouvements enregistrés. Le stock physique est la quantité relevée lors du comptage. Le disponible correspond au stock théorique moins les réservations actives. Une réservation ne crée aucun mouvement. Il y a une réservation par portion et par article.
 - Un inventaire conserve un relevé théorique et une quantité comptée par article. Un écart peut générer un seul mouvement d’ajustement. Une fabrication conserve la recette utilisée et la quantité réellement produite. Ses consommations et sa production sont des mouvements distincts.
-- Chaque mouvement rattache au plus une source. Une perte est une sortie motivée, avec une réservation associée si elle concerne une portion commandée. Les sorties du service figeront le coût matière de la portion.
+- Chaque mouvement rattache au plus une source. Une perte est une sortie motivée, avec une réservation associée si elle concerne une portion commandée. Les sorties du service figent le coût matière de la portion.
 - La commande de la table 4 reste en brouillon. La table 5 illustre une commande validée, avec les réservations d’une portion de bolognaise et sans sortie de stock avant le service.
 
 ### Disponibilité, réservation et service
@@ -43,3 +43,43 @@
 - Les quantités jetées sont enregistrées comme pertes. Si la bolognaise est annulée après préparation et avant le service, l’application enregistre une perte uniquement pour les quantités jetées qui n’ont pas encore été débitées. Chaque mouvement de perte indique son motif, par exemple une casse, une péremption ou une erreur en cuisine. Une quantité déjà déduite du stock ne peut pas être déduite une seconde fois.
 - L’inventaire compare le stock théorique au stock réellement compté. L’application conserve les deux quantités par article au moment du comptage. À la validation, l’application ajoute au solde courant l’écart calculé au comptage (`quantité comptée − stock théorique au comptage`). Les mouvements intervenus depuis le comptage sont préservés. Une ligne d’inventaire produit au plus un mouvement d’ajustement, lorsque son écart est non nul. Par exemple, avec 5 000 g de farine en stock théorique et 4 900 g réellement comptés, l’ajustement est de −100 g. Le coût matière des plats déjà servis reste inchangé.
 - Une sortie est bloquée si elle ferait passer le stock sous zéro. Le disponible, calculé en soustrayant les réservations actives du stock enregistré, peut toutefois devenir négatif après un inventaire. Par exemple, s’il reste 200 g de pâtes cuites et que 250 g sont déjà réservés, le disponible est de −50 g. L’application signale le manque, donne la priorité à la réservation existante et laisse les nouvelles demandes concernées en attente jusqu’à ce qu’un réapprovisionnement ou une fabrication couvre les besoins.
+
+## Niveau 2
+
+### Réception des achats
+
+- Un achat déjà livré peut passer directement de **Brouillon** à **Réceptionné**.
+- Un achat passé auprès d’un fournisseur peut passer de **Commandé** à **Réceptionné** à la livraison.
+- Dans les deux parcours, le stock augmente uniquement à la confirmation de la réception.
+- La confirmation se fait en console pour un achat existant, avec au moins une ligne et une date de réception au plus tôt à la date d’achat. Un achat annulé est refusé. Relancer la commande sur un achat déjà réceptionné conserve aussi sa date, son stock et son coût moyen.
+- Seules les unités compatibles sont admises : kg vers g, L vers ml, et g, ml ou pièce vers la même unité. Les quantités doivent être strictement positives, avec au plus trois décimales, et rester représentables après conversion. Le montant de la ligne est positif ou nul, avec au plus deux décimales.
+- La réception verrouille l’achat, puis les articles concernés dans l’ordre croissant de leurs identifiants. Le statut, la date, les mouvements et les coûts moyens sont enregistrés dans une même transaction. Toute erreur annule l’ensemble de la réception.
+- Chaque entrée est valorisée au montant de sa ligne divisé par sa quantité convertie. Le coût moyen pondéré est calculé par article en additionnant la valeur du stock restant et les montants de toutes ses lignes reçues, puis en divisant par la quantité totale après réception. Les coûts unitaires sont arrondis à six décimales. Si le stock restant est nul, seule la nouvelle réception détermine le coût moyen.
+- Si le stock restant est positif sans coût moyen renseigné, sa valeur est reconstruite à partir des quantités signées et des coûts unitaires des mouvements. La réception est refusée si un coût de mouvement manque, si la valeur reconstruite est négative ou si le solde de stock est négatif.
+
+### Disponibilité et réservation des lignes
+
+- La commande console valide une ligne en brouillon, pour un plat seul ou une formule. La commande devient validée quand toutes ses lignes le sont. Une ligne déjà validée conserve ses portions et ses réservations lors d’une nouvelle confirmation.
+- Les quantités d’un même article sont regroupées par portion, puis additionnées sur toute la ligne pour le contrôle de disponibilité. Une préparation stockée est réservée comme article de stock. Ses propres composants ne sont pas réservés par la validation du plat.
+- En cas de manque, aucune portion ni réservation n’est créée. La ligne reste en brouillon si la fabrication des préparations manquantes ne suffit pas à couvrir ses besoins ou si les composants nécessaires ne sont pas disponibles.
+- Les éléments d’une formule sont parcourus dans l’ordre de leurs identifiants de composition. Les portions sont enregistrées dans cet ordre, qui sert à départager les restes égaux lors de la répartition du prix facturé.
+
+### Fabrications et réévaluation du disponible
+
+- Une ligne passe en attente si tous les manques concernent des préparations dont les composants sont déjà disponibles en stock. L’application vérifie les besoins directs de la ligne et les besoins cumulés des lots entiers calculés au rendement prévu. Les composants de fabrication ne sont pas réservés à cette étape.
+- La console enregistre le rendement réel d’un lot, puis le confirme par son identifiant. La confirmation verrouille le lot puis ses articles par identifiant croissant. Elle consomme une fois les quantités de la recette et ajoute le rendement réel dans la même transaction. Les composants doivent rester disponibles après déduction des réservations actives et avoir un coût moyen renseigné. Le mouvement de production identifie un lot déjà confirmé.
+- Le coût du mouvement de production est le coût total des composants divisé par le rendement réel, arrondi à six décimales. Le coût moyen de la préparation tient aussi compte de la valeur du stock restant, reconstruite via les mouvements valorisés si son coût moyen est absent.
+- Après la transaction de fabrication, l’application réévalue les lignes en attente dans l’ordre de leurs identifiants. Chaque ligne est validée dans sa propre transaction et ses besoins sont réservés ensemble si le disponible, après les réservations existantes, les couvre entièrement. Une ligne insuffisamment couverte reste en attente. Relancer la confirmation permet de relancer cette réévaluation sans recréer de mouvement.
+
+### Débit du stock au service
+
+- La console permet de marquer chaque portion prête, puis de confirmer manuellement la ligne en cuisine. Le service exige une commande validée et une ligne confirmée. Une seule action sert toutes les portions de la ligne. La commande devient servie quand toutes ses lignes le sont.
+- L’application verrouille la ligne, la commande et les articles concernés. Elle compare le total des sorties par article au solde des mouvements, puisque les quantités à débiter sont déjà réservées. Chaque réservation active de la ligne produit une seule sortie et passe à `CONSOMMEE`. La recette actuelle n’intervient pas dans ce calcul.
+- Si le stock est insuffisant pour couvrir toutes les réservations actives, les plus anciennes sont prioritaires pour chaque article. L’ordre d’enregistrement est donné par l’identifiant croissant de la réservation, attribué lors de son insertion sous le verrou de l’article. Pour servir une ligne, le stock doit couvrir toutes ses réservations et les réservations actives des autres lignes enregistrées avant sa dernière réservation pour le même article. Pour une formule, ce contrôle doit passer pour chaque article avant la première sortie.
+- Le coût de chaque sortie est le coût moyen pondéré de l’article au service. Si ce coût manque, l’application le reconstitue à partir des mouvements valorisés et l’enregistre. Si la valorisation reste inconnue ou hors limites, elle refuse le service. Le coût de la portion est la somme des quantités réservées multipliées par leurs coûts unitaires, arrondie à six décimales.
+- Les sorties, les réservations consommées, les statuts, la date de service et les coûts figés sont enregistrés ensemble. Une seconde confirmation conserve les mouvements, la date et le coût déjà enregistrés.
+
+### Validation des inventaires
+
+- La console valide par identifiant un inventaire en brouillon contenant au moins une ligne. L’application verrouille l’inventaire puis les articles à ajuster par identifiant croissant. Le statut et les mouvements sont enregistrés dans une seule transaction. Une confirmation répétée conserve le résultat de la première.
+- Chaque mouvement est daté de la validation et rattaché à la ligne de comptage. Il reprend le coût moyen de l’article s’il est connu. La validation ne recalcule pas ce coût. Une sortie qui rendrait le stock théorique négatif annule toute la validation. Les réservations restent actives même si le disponible devient négatif.
