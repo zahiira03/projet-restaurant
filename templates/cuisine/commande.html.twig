@@ -1,61 +1,66 @@
-{% extends 'admin/layout.html.twig' %}
+{% extends 'layouts/service.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/pages/cuisine.css') }}">
+{% endblock %}
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('scripts/cuisine.js') }}" defer></script>
+{% endblock %}
 
 {% block contenu %}
-    <div class="page-header">
-        <div>
-            <h1>{{ titre }} · Commande {{ commande.id }}</h1>
-            <p>{{ pretes }} sur {{ total }} portions prêtes</p>
-        </div>
-        <a class="button secondary" href="{{ path('app_cuisine') }}">Retour au Kanban</a>
-    </div>
-    {% for message in app.flashes('error') %}
-        <p class="flash" role="alert">{{ message }}</p>
-    {% endfor %}
-    {% if aConfirmer > 0 %}
-        <div class="actions">
-            {% if lignes|filter(ligne => ligne.statutCuisine.value == 'A_PREPARER') is not empty %}
-                <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'demarrer'}) }}">
+    <div class="kds-detail">
+        <a class="button secondary kds-retour" href="{{ path('app_cuisine') }}">{{ ui.icone('retour') }} Retour aux commandes</a>
+        {% include 'components/_flash.html.twig' with {type: 'error', role: 'alert'} only %}
+        {% set aDemarrer = lignes|filter(ligne => ligne.statutCuisine.value == 'A_PREPARER') %}
+        {% set etat = total == 0 ? (commande.statut.value == 'SERVIE' ? 'Servie' : 'Aucune portion réservée') : (aConfirmer == 0 ? (commande.statut.value == 'VALIDEE' ? 'Prête à servir' : 'Service en attente') : (aDemarrer|length == lignes|length ? 'À préparer' : 'En préparation')) %}
+        {% set couleur = etat in ['Prête à servir', 'Servie'] ? 'prete' : (etat == 'En préparation' ? 'preparation' : 'attente') %}
+        <section class="panel kds-detail-entete">
+            <div class="kds-detail-identite">
+                <span class="kds-icone kds-identite">{{ ui.icone('table') }}</span>
+                <h1>{{ titre }}</h1>
+                <span class="kds-numero">{{ ui.icone('menus') }} Commande #{{ commande.id }}</span>
+                <span class="kds-etat kds-{{ couleur }}">{{ etat }}</span>
+                <span class="kds-age">{{ ui.icone('horloge') }} <time data-kds-age datetime="{{ commande.dateCreation|date('c') }}">{{ commande.dateCreation|date('H:i') }}</time></span>
+            </div>
+            {% include 'cuisine/_progression.html.twig' with {pretes: pretes, total: total, libelle: 'Progression :'} only %}
+            {% if aConfirmer > 0 and aDemarrer is not empty %}
+                <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'demarrer'}) }}" class="kds-demarrer">
                     <input type="hidden" name="_token" value="{{ csrf_token('cuisine_demarrer_' ~ commande.id) }}">
-                    <button type="submit" class="button secondary">Lancer la préparation</button>
+                    <button type="submit" class="button secondary" name="Lancer la préparation">{{ ui.icone('lecture') }} Commencer la préparation</button>
                 </form>
             {% endif %}
-            <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'confirmer'}) }}">
-                <input type="hidden" name="_token" value="{{ csrf_token('cuisine_confirmer_' ~ commande.id) }}">
-                <button type="submit" class="button"{% if pretes != total or total == 0 %} disabled{% endif %}>Commande prête</button>
-            </form>
-        </div>
-    {% elseif total > 0 %}
-        <p class="status-badge">Confirmée en cuisine</p>
-    {% endif %}
-    {% for ligne in commande.lignes %}
-        {% if ligne.statut.value == 'EN_ATTENTE_FABRICATION' %}
-            <p>{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }} · Disponible après fabrication</p>
-        {% endif %}
-    {% endfor %}
-    {% for ligne in lignes %}
-        <section class="panel form-panel">
-            <h2>{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }}</h2>
-            <table>
-                <thead><tr><th>Portion</th><th>État</th><th>Action</th></tr></thead>
-                <tbody>
-                {% for portion in ligne.platsCommandes %}
-                    <tr>
-                        <td>{{ portion.nomPlatCommande }} · Portion {{ loop.index }}</td>
-                        <td>{{ portion.statutCuisine.value == 'PRETE' ? 'Prête' : 'À terminer' }}</td>
-                        <td>
-                            {% if portion.statutCuisine.value != 'PRETE' %}
-                                <form method="post" action="{{ path('app_cuisine_portion_prete', {id: commande.id, ligneId: ligne.id, portionId: portion.id}) }}">
-                                    <input type="hidden" name="_token" value="{{ csrf_token('cuisine_portion_' ~ commande.id ~ '_' ~ ligne.id ~ '_' ~ portion.id) }}">
-                                    <button type="submit" class="button secondary">Marquer prête</button>
-                                </form>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
         </section>
-    {% else %}
-        <p>Aucune portion à préparer.</p>
-    {% endfor %}
+
+        {% for ligne in commande.lignes|filter(ligne => ligne.statut.value == 'EN_ATTENTE_FABRICATION') %}
+            <p class="panel kds-notice">{{ ligne.plat ? ligne.plat.nom : ligne.menu.nom }} · Disponible après fabrication</p>
+        {% endfor %}
+
+        <div class="kds-detail-plats">
+            {% for ligne in lignes %}
+                {% if ligne.menu %}<h2 class="kds-titre-menu">{{ ui.icone('menus') }} {{ ligne.menu.nom }}</h2>{% endif %}
+                {% set affiches = [] %}
+                {% for portion in ligne.platsCommandes %}
+                    {% if portion.plat.id not in affiches %}
+                        {% set affiches = affiches|merge([portion.plat.id]) %}
+                        {% set portions = ligne.platsCommandes|filter(item => item.plat.id == portion.plat.id) %}
+                        {% include 'cuisine/_plat.html.twig' with {commande: commande, ligne: ligne, plat: portion, portions: portions} only %}
+                    {% endif %}
+                {% endfor %}
+            {% else %}
+                <p class="panel kds-notice">Aucune portion à préparer.</p>
+            {% endfor %}
+        </div>
+
+        {% if aConfirmer > 0 %}
+            <div class="panel kds-confirmation">
+                <form method="post" action="{{ path('app_cuisine_action', {id: commande.id, action: 'confirmer'}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('cuisine_confirmer_' ~ commande.id) }}">
+                    <button type="submit" name="Commande prête" class="button"{% if pretes != total or total == 0 %} disabled{% endif %}>{{ ui.icone('enregistrer') }} Confirmer la commande prête</button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
 {% endblock %}

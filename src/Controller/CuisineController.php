@@ -23,7 +23,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class CuisineController extends AbstractController
 {
     #[Route('', name: 'app_cuisine', methods: ['GET'])]
-    public function index(EntityManagerInterface $em): Response
+    public function index(Request $request, EntityManagerInterface $em): Response
     {
         $commandes = $em->createQuery(
             'SELECT DISTINCT c FROM App\Entity\Commande c JOIN c.lignes l
@@ -34,12 +34,14 @@ final class CuisineController extends AbstractController
         $colonnes = ['À préparer' => [], 'En préparation' => [], 'Prêtes' => []];
         foreach ($commandes as $commande) {
             $lignes = $this->lignesReservees($commande);
-            $restantes = $aPreparer = 0;
+            $restantes = $aPreparer = $pretes = $total = 0;
             $plats = [];
             foreach ($lignes as $ligne) {
                 $restantes += (int) ($ligne->getStatutCuisine() !== StatutCuisine::PRETE);
                 $aPreparer += (int) ($ligne->getStatutCuisine() === StatutCuisine::A_PREPARER);
                 foreach ($ligne->getPlatsCommandes() as $portion) {
+                    ++$total;
+                    $pretes += (int) ($portion->getStatutCuisine() === StatutCuisine::PRETE);
                     $nom = $portion->getNomPlatCommande();
                     $plats[$nom] = ($plats[$nom] ?? 0) + 1;
                 }
@@ -49,10 +51,10 @@ final class CuisineController extends AbstractController
                 $aPreparer === count($lignes) => 'À préparer',
                 default => 'En préparation',
             };
-            $colonnes[$colonne][] = ['commande' => $commande, 'plats' => $plats];
+            $colonnes[$colonne][] = compact('commande', 'plats', 'pretes', 'total');
         }
 
-        return $this->render('cuisine/index.html.twig', ['titre' => 'Cuisine', 'colonnes' => $colonnes]);
+        return $this->render($request->query->getBoolean('fragment') ? 'cuisine/_kanban.html.twig' : 'cuisine/index.html.twig', ['titre' => 'Cuisine', 'colonnes' => $colonnes]);
     }
 
     #[Route('/commandes/{id<\d+>}', name: 'app_cuisine_commande', methods: ['GET'])]
