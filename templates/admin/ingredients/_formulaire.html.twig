@@ -6,6 +6,7 @@
     {{ form_row(form.nom, {row_attr: {class: 'field'}, attr: {placeholder: 'Ex. Farine'}}) }}
     {{ form_row(form.uniteReference, {row_attr: {class: 'field'}}) }}
     {{ form_row(form.seuilReapprovisionnement, {row_attr: {class: 'field'}}) }}
+    {{ form_row(form.codeBarre, {row_attr: {class: 'field'}, attr: {placeholder: 'Ex. 8076800195057'}}) }}
     </div>
     <div class="actions gestion-validation">
         <a class="button secondary" href="{{ path('admin_ingredients_liste') }}">Annuler</a>

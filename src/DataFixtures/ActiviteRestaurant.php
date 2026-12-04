@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\DataFixtures;
 
 use App\Entity\{Achat, ArticleStock, CategorieIngredient, CategoriePlat, Commande, Fabrication, Fournisseur, Inventaire, Menu, MouvementStock, Plat, Recette, Utilisateur};
-use App\Enum\{RoleUtilisateur, StatutAchat, StatutInventaire, StatutLigneCommande, TypeArticleStock, TypeMouvementStock, UniteAchat, UniteReference};
+use App\Enum\{Allergene, RoleUtilisateur, StatutAchat, StatutInventaire, StatutLigneCommande, TypeArticleStock, TypeMouvementStock, UniteAchat, UniteReference};
 use App\Service\{ConfirmationFabrication, DisponibiliteStock, PriseCommandeSalle, ReceptionAchat, ServiceLigneCommande, ValidationInventaire};
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -126,6 +126,8 @@ final class ActiviteRestaurant
         foreach (['Gingembre', 'Amandes', 'Échalotes', 'Orange', 'Betterave', 'Aneth'] as $nom) {
             $article = new ArticleStock($nom, TypeArticleStock::INGREDIENT, $nom === 'Orange' ? UniteReference::PIECE : UniteReference::G);
             $article->definirCategorie($frais);
+            // Produits frais sans code-barres : le gérant déclare lui-même les allergènes.
+            $article->validerAllergenesParGerant($nom === 'Amandes' ? [Allergene::FRUITS_A_COQUE] : [], new \DateTimeImmutable('yesterday 09:00'));
             $this->em->persist($article);
             $articles[$nom] = $article;
         }

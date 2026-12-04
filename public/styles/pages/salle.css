@@ -116,3 +116,7 @@
 .catalogue-carte :is(.salle-ajout-rapide, .catalogue-plus):disabled { background: var(--secondary-hover); color: var(--muted); cursor: not-allowed; }
 .catalogue-disponibles { display: inline-flex; align-items: center; gap: .4rem; min-height: 38px; color: var(--muted); cursor: pointer; }
 .catalogue-disponibles input { accent-color: var(--action); }
+
+/* Allergènes sur la carte */
+.catalogue-allergenes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: .35rem 0 0; font-size: 11px; color: var(--muted); }
+.catalogue-allergene { padding: .05rem .4rem; border: 1px solid #ecc8b5; border-radius: 99rem; background: #fff6ef; color: #852c12; font-weight: 600; }

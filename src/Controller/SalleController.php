@@ -11,6 +11,7 @@ use App\Entity\Menu;
 use App\Entity\Plat;
 use App\Entity\Utilisateur;
 use App\Enum\StatutCommande;
+use App\Service\AllergenesCarte;
 use App\Service\PriseCommandeSalle;
 use App\Service\ServiceLigneCommande;
 use App\Service\ValidationLigneCommande;
@@ -29,6 +30,10 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[Route('/salle')]
 final class SalleController extends AbstractController
 {
+    public function __construct(private readonly AllergenesCarte $allergenesCarte)
+    {
+    }
+
     #[Route('', name: 'app_salle', methods: ['GET', 'POST'])]
     public function index(Request $request, EntityManagerInterface $em, ValidationLigneCommande $validation): Response
     {
@@ -184,6 +189,7 @@ final class SalleController extends AbstractController
                     'nom' => $article->getNom(),
                     'categorie' => $article instanceof Plat ? $article->getCategorie() : null,
                     'prix' => $article instanceof Plat ? $article->getPrixCarte() : $article->getPrixMenu(),
+                    'allergenes' => $article instanceof Plat ? $this->allergenesCarte->pourPlat($article) : $this->allergenesCarte->pourMenu($article),
                 ] + $validation->apercu($article, $cacheStock);
             }
         }

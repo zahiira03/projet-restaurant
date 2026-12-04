@@ -32,3 +32,13 @@
     .gestion-liste { padding: 10px; }
     .gestion-table table { min-width: 420px; }
 }
+
+/* Allergènes d’un ingrédient */
+.allergenes-fiche { margin-bottom: 18px; }
+.allergenes-fiche h2 { margin: 0 0 12px; font-size: 16px; }
+.allergenes-resume { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 14px; }
+.allergenes-resume dt { color: var(--muted); font-size: 13px; }
+.allergenes-resume dd { margin: 0; overflow-wrap: anywhere; }
+.allergenes-note { color: var(--muted); font-size: 13px; margin: .6rem 0; }
+.allergenes-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.allergenes-grille label { display: flex; align-items: center; gap: 6px; }

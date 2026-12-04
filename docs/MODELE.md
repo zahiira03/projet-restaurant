@@ -103,6 +103,11 @@ class ArticleStock {
     type
     uniteReference
     coutMoyenPondere
+    codeBarre
+    allergenes
+    statutAllergenes
+    produitOpenFoodFacts
+    motifVerificationAllergenes
 }
 class Recette {
     rendementPrevu
