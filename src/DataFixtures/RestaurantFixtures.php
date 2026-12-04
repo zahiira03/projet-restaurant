@@ -18,7 +18,9 @@ use App\Entity\Plat;
 use App\Entity\Recette;
 use App\Entity\ReservationStock;
 use App\Entity\Utilisateur;
+use App\Enum\Allergene;
 use App\Enum\RoleUtilisateur;
+use App\Enum\StatutAllergenes;
 use App\Enum\StatutAchat;
 use App\Enum\StatutInventaire;
 use App\Enum\StatutReservationStock;
@@ -85,6 +87,37 @@ final class RestaurantFixtures extends Fixture
         'Chocolat noir' => UniteReference::G,
         'Vanille' => UniteReference::G,
     ];
+
+    /**
+     * Produits emballés rattachés à une vraie fiche Open Food Facts (codes vérifiés le 4 décembre 2026).
+     * Les allergènes sont lus par `app:allergenes:synchroniser`, jamais pendant le chargement des fixtures.
+     */
+    private const CODES_BARRES = [
+        'Pâtes sèches' => '8076800195057',
+        'Tomates concassées' => '8005110170300',
+        'Lait' => '6111266962187',
+        'Crème' => '3451790439506',
+        'Parmesan' => '8010721001509',
+        'Mozzarella' => '8000430138719',
+        'Chocolat noir' => '3046920021043',
+    ];
+
+    /** Produits frais ou en vrac sans code-barres : allergènes déclarés par le gérant. */
+    private const ALLERGENES_GERANT = [
+        'Œufs' => [Allergene::OEUFS],
+        'Crevettes' => [Allergene::CRUSTACES],
+        'Cabillaud' => [Allergene::POISSON],
+        'Thon' => [Allergene::POISSON],
+        'Céleri' => [Allergene::CELERI],
+        'Farine' => [Allergene::GLUTEN],
+        'Chapelure' => [Allergene::GLUTEN],
+        'Semoule' => [Allergene::GLUTEN],
+        'Beurre' => [Allergene::LAIT],
+        'Fromage frais' => [Allergene::LAIT],
+    ];
+
+    /** Produits transformés laissés sans information, pour montrer le cas « à vérifier ». */
+    private const ALLERGENES_INCONNUS = ['Pain burger', 'Vinaigre'];
 
     private const PLATS = [
         ['Bolognaise', '55.00', [
@@ -309,6 +342,20 @@ final class RestaurantFixtures extends Fixture
         }
     }
 
+    private function renseignerAllergenes(ArticleStock $ingredient): void
+    {
+        $nom = $ingredient->getNom();
+        if ($ingredient->getCodeBarre() !== null || $ingredient->getStatutAllergenes() !== StatutAllergenes::NON_RENSEIGNE) {
+            return;
+        }
+
+        if (isset(self::CODES_BARRES[$nom])) {
+            $ingredient->rattacherCodeBarre(self::CODES_BARRES[$nom]);
+        } elseif (!in_array($nom, self::ALLERGENES_INCONNUS, true)) {
+            $ingredient->validerAllergenesParGerant(self::ALLERGENES_GERANT[$nom] ?? [], new \DateTimeImmutable('yesterday 09:00'));
+        }
+    }
+
     /** @return array<string, ArticleStock> */
     private function chargerArticles(ObjectManager $manager): array
     {
@@ -318,6 +365,7 @@ final class RestaurantFixtures extends Fixture
             $articles[$nom] = $repository->findOneBy(['nom' => $nom, 'type' => TypeArticleStock::INGREDIENT])
                 ?? new ArticleStock($nom, TypeArticleStock::INGREDIENT, $unite);
             $manager->persist($articles[$nom]);
+            $this->renseignerAllergenes($articles[$nom]);
         }
 
         $patesCuites = $repository->findOneBy(['nom' => 'Pâtes cuites', 'type' => TypeArticleStock::PREPARATION])
