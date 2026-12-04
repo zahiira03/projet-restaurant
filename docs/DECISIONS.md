@@ -137,7 +137,39 @@
 - En salle, « Tous » inclut les plats sans catégorie et les menus. Les catégories filtrent les plats et « Menus » affiche les menus fixes. Le filtre agit sur le sélecteur de la commande ouverte sans modifier la table ni les lignes.
 - Dans les recettes, le filtre par catégorie se combine avec la recherche par nom. Les ingrédients sans catégorie et les préparations maison ont chacun un filtre. Les composants sélectionnés et les quantités saisies restent en place.
 
+## Niveau 4 — Open Food Facts et allergènes
 
+### 4 décembre 2026 — Rattachement et calcul
+
+- **Le code-barres est porté par l’ingrédient**, pas par la ligne d’achat. Le plat a besoin d’une réponse stable : « quels allergènes contient la farine que j’utilise ? ». Hypothèse : le restaurant achète un même produit pour un ingrédient donné. Changer de produit, c’est changer le code-barres, et les allergènes de l’ancien produit sont alors effacés.
+- Le code est contrôlé à la saisie : 8, 12, 13 ou 14 chiffres avec une clé GTIN valide. Deux ingrédients ne peuvent pas partager un même code. Une préparation n’a pas de code-barres : elle hérite des allergènes de sa recette.
+- **Les allergènes suivis sont les 14 allergènes réglementaires** (règlement UE 1169/2011), identifiés par les étiquettes d’Open Food Facts (`en:gluten`, `en:milk`…).
+- Les allergènes d’un plat sont l’union de ceux de ses ingrédients, en parcourant les préparations de base (sauces, pâtes, fonds…) à toute profondeur. Un menu « au choix » affiche « peut contenir » : l’union des allergènes de tous ses plats.
+- L’appel réseau se fait hors transaction (délai de 5 s, 10 s maximum). L’écriture se fait ensuite sous verrou, et seulement si le code-barres n’a pas changé entre-temps. Une panne d’Open Food Facts ne modifie jamais l’ingrédient.
+- La lecture se déclenche depuis la page « Allergènes » de l’ingrédient, ou avec `app:allergenes:synchroniser`, lancée au démarrage Docker. Sans réseau, l’application démarre quand même.
+
+### Question à trancher — Information allergène absente ou incohérente
+
+Nous avons constaté ces cas sur l’API réelle le 4 décembre 2026 :
+
+- `6111242100817`, « Le Lait demi écrémé » : ingrédients marqués complets, mais **aucun** allergène déclaré, alors que c’est du lait.
+- `3017620422003`, Nutella : allergènes lait, fruits à coque et soja, mais ingrédients résumés à « sugar, palm oil ».
+- `2000000000008` : « product found », mais une fiche vide.
+
+D’où la règle : **une absence d’information n’est jamais lue comme une absence d’allergène.** Chaque ingrédient a l’un de ces statuts :
+
+| Statut | Quand | Effet sur la carte |
+| --- | --- | --- |
+| Non renseigné | Pas de code-barres, ou fiche pas encore lue | Plat « allergènes à vérifier » |
+| À vérifier | Code inconnu, liste vide, ingrédients incomplets ou étiquette non reconnue (le motif est conservé) | Allergènes connus affichés + « à vérifier » |
+| Open Food Facts | Fiche complète, liste non vide et entièrement reconnue | Liste affichée comme complète |
+| Validé par le gérant | Le gérant coche la liste, éventuellement vide (« aucun allergène » confirmé) | Liste affichée comme complète |
+
+- Un plat n’est affiché « complet » que si **tous** ses ingrédients ont un statut fiable. Sinon, la carte montre les allergènes déjà connus **et** le badge « Allergènes à vérifier ». Les ingrédients en cause sont listés dans le back-office.
+- Une étiquette inconnue (par exemple `fr:lait-de-chamelle`) rend la fiche « à vérifier », sans perdre les allergènes reconnus.
+- **La validation du gérant prime** : une nouvelle lecture d’Open Food Facts ne l’écrase pas. C’est lui qui engage le restaurant auprès des clients.
+- Les produits frais sans emballage (œufs, poisson, farine en vrac…) n’ont pas de fiche : le gérant déclare leurs allergènes. Les fixtures simulent cette déclaration. Elles laissent volontairement « Pain burger » et « Vinaigre » non renseignés pour montrer le cas « à vérifier ».
+- Limite assumée : les traces (« peut contenir », `traces_tags`) ne sont pas encore affichées.
 
 ## Niveau 5 — Installation et démonstration
 

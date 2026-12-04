@@ -53,6 +53,24 @@ MySQL au premier démarrage. Les fixtures de l’application sont chargées dans
 initial. Un redémarrage conserve les commandes et n’ajoute pas de données de
 démonstration. Le répertoire de données MySQL appartient au volume du projet Compose.
 
+## Allergènes et Open Food Facts
+
+Au démarrage, l’application interroge Open Food Facts pour les ingrédients
+rattachés à un code-barres et pas encore renseignés. L’API est gratuite et
+sans clé. Sans accès à Internet, l’application démarre quand même : les plats
+concernés restent « allergènes à vérifier ». Relancez la lecture plus tard :
+
+```bash
+docker compose exec app php bin/console app:allergenes:synchroniser
+docker compose exec app php bin/console app:allergenes:synchroniser --tous
+```
+
+`--tous` relit aussi les fiches déjà lues. Les listes validées par le gérant
+ne sont jamais remplacées. Dans le back-office, chaque ingrédient propose
+l’action « Allergènes » : lire la fiche, voir le produit trouvé et valider la
+liste à la main. Les tests n’appellent jamais le réseau : Open Food Facts y
+est simulé (`tests/OpenFoodFacts/FausseApiOpenFoodFacts.php`).
+
 ## Repartir volontairement d’une base vide
 
 Pour conserver les données existantes et ouvrir une seconde démonstration :
