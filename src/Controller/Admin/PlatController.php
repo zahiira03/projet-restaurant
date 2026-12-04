@@ -7,6 +7,7 @@ namespace App\Controller\Admin;
 use App\Entity\Plat;
 use App\Entity\Recette;
 use App\Form\PlatType;
+use App\Service\AllergenesCarte;
 use App\Service\EditionRecette;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,17 +18,24 @@ use Symfony\Component\Routing\Attribute\Route;
 final class PlatController extends GestionController
 {
     #[Route('', name: 'liste', methods: ['GET'])]
-    public function liste(): Response
+    public function liste(AllergenesCarte $allergenesCarte): Response
     {
         $lignes = [];
         foreach ($this->em->getRepository(Plat::class)->findBy([], ['nom' => 'ASC']) as $plat) {
+            $allergenes = $allergenesCarte->pourPlat($plat);
             $lignes[] = [
-                'cellules' => [$plat->getNom(), $plat->getPrixCarte().' DH', $plat->getCategorie()?->getNom() ?? 'Sans catégorie'],
+                'cellules' => [
+                    $plat->getNom(),
+                    $plat->getPrixCarte().' DH',
+                    $plat->getCategorie()?->getNom() ?? 'Sans catégorie',
+                    implode(', ', $allergenes->libelles()) ?: ($allergenes->estComplet() ? 'Aucun' : '—'),
+                    $allergenes->estComplet() ? 'Complète' : 'À vérifier : '.implode(', ', $allergenes->ingredientsAVerifier),
+                ],
                 'url' => $this->generateUrl('admin_plats_modifier', ['id' => $plat->getId()]),
             ];
         }
 
-        return $this->tableau('Plats', 'admin_plats_nouveau', ['Nom', 'Prix', 'Catégorie'], $lignes);
+        return $this->tableau('Plats', 'admin_plats_nouveau', ['Nom', 'Prix', 'Catégorie', 'Allergènes', 'Information allergènes'], $lignes);
     }
 
     #[Route('/nouveau', name: 'nouveau', methods: ['GET', 'POST'])]

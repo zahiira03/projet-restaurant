@@ -69,6 +69,9 @@
                             <button type="button" class="button secondary gestion-points" popovertarget="ligne-actions-{{ loop.index }}" aria-label="Actions pour {{ ligne.cellules[0] }}">{{ ui.icone('points') }}</button>
                             <div class="gestion-menu" popover id="ligne-actions-{{ loop.index }}">
                                 <a class="button secondary" href="{{ ligne.url }}"{% if modale|default(false) %} data-formulaire-modal{% endif %}>{{ ui.icone(ligne.icone_action|default('modifier')) }} {{ ligne.action|default('Modifier') }}</a>
+                                {% for action in ligne.actions|default([]) %}
+                                    <a class="button secondary" href="{{ action.url }}">{{ ui.icone(action.icone) }} {{ action.libelle }}</a>
+                                {% endfor %}
                             </div>
                         </td>{% endif %}
                     </tr>

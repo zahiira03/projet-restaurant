@@ -1,8 +1,16 @@
 {% extends 'admin/shared/tableau.html.twig' %}
 {% set titre = 'Ingrédients' %}
 {% set creation = 'admin_ingredients_nouveau' %}
-{% set colonnes = ['Nom', 'Unité de référence', 'Catégorie', 'Seuil'] %}
+{% set colonnes = ['Nom', 'Unité de référence', 'Catégorie', 'Seuil', 'Allergènes', 'Source allergènes'] %}
 {% set lignes = ingredients|map(ingredient => {
-    cellules: [ingredient.nom, {'G': 'Gramme (g)', 'ML': 'Millilitre (ml)', 'PIECE': 'Pièce'}[ingredient.uniteReference.value], ingredient.categorie.nom|default('Sans catégorie'), ingredient.seuilReapprovisionnement ?? '—'],
-    url: path('admin_ingredients_modifier', {id: ingredient.id})
+    cellules: [
+        ingredient.nom,
+        {'G': 'Gramme (g)', 'ML': 'Millilitre (ml)', 'PIECE': 'Pièce'}[ingredient.uniteReference.value],
+        ingredient.categorie.nom|default('Sans catégorie'),
+        ingredient.seuilReapprovisionnement ?? '—',
+        ingredient.allergenes is empty ? (ingredient.statutAllergenes.estFiable ? 'Aucun' : '—') : ingredient.allergenes|map(a => a.libelle)|join(', '),
+        ingredient.statutAllergenes.libelle
+    ],
+    url: path('admin_ingredients_modifier', {id: ingredient.id}),
+    actions: [{url: path('admin_ingredients_allergenes', {id: ingredient.id}), libelle: 'Allergènes', icone: 'information'}]
 }) %}

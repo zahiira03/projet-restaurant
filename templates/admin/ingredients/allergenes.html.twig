@@ -1,0 +1,88 @@
+{% extends 'layouts/admin.html.twig' %}
+{% import 'components/_icons.html.twig' as ui %}
+
+{% block title %}Allergènes · {{ ingredient.nom }}{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/pages/gestion.css') }}">
+{% endblock %}
+
+{% block contenu %}
+    {% set statut = ingredient.statutAllergenes %}
+    <div class="page-header gestion-entete">
+        <div>
+            <h1>Allergènes · {{ ingredient.nom }}</h1>
+            <p>Les plats héritent des allergènes de leurs ingrédients, y compris à travers les préparations de base.</p>
+        </div>
+        <div class="actions">
+            <a class="button secondary" href="{{ path('admin_ingredients_liste') }}">{{ ui.icone('retour') }} Retour aux ingrédients</a>
+        </div>
+    </div>
+
+    {% include 'components/_flash.html.twig' with {type: 'error', role: 'alert'} only %}
+    {% include 'components/_flash.html.twig' with {type: 'warning', role: 'alert'} only %}
+
+    <section class="panel form-panel allergenes-fiche" aria-labelledby="titre-source">
+        <h2 id="titre-source">Information actuelle</h2>
+        <dl class="allergenes-resume">
+            <dt>Statut</dt>
+            <dd><span class="status-badge" data-status="{{ statut.estFiable ? 'disponible' : 'en-attente' }}">{{ statut.libelle }}</span></dd>
+            <dt>Allergènes</dt>
+            <dd>
+                {% if ingredient.allergenes is not empty %}
+                    {{ ingredient.allergenes|map(a => a.libelle)|join(', ') }}
+                {% elseif statut.estFiable %}
+                    Aucun (confirmé)
+                {% else %}
+                    Inconnus
+                {% endif %}
+            </dd>
+            <dt>Code-barres</dt>
+            <dd>{{ ingredient.codeBarre ?? 'Aucun — produit frais ou non rattaché' }}</dd>
+            {% if ingredient.produitOpenFoodFacts %}
+                <dt>Produit Open Food Facts</dt>
+                <dd>
+                    {{ ingredient.produitOpenFoodFacts }}
+                    · <a href="https://world.openfoodfacts.org/product/{{ ingredient.codeBarre|url_encode }}" target="_blank" rel="noopener noreferrer">voir la fiche</a>
+                </dd>
+            {% endif %}
+            {% if ingredient.motifVerificationAllergenes %}
+                <dt>À vérifier</dt>
+                <dd>{{ ingredient.motifVerificationAllergenes }}</dd>
+            {% endif %}
+            {% if ingredient.allergenesMisAJourLe %}
+                <dt>Mis à jour le</dt>
+                <dd>{{ ingredient.allergenesMisAJourLe|date('d/m/Y à H:i') }}</dd>
+            {% endif %}
+        </dl>
+
+        {% if ingredient.codeBarre %}
+            <form method="post" action="{{ path('admin_ingredients_open_food_facts', {id: ingredient.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('open_food_facts_' ~ ingredient.id) }}">
+                <button class="button secondary" type="submit">{{ ui.icone('actualiser') }} Interroger Open Food Facts</button>
+            </form>
+            {% if statut.value == 'VALIDE_GERANT' %}
+                <p class="allergenes-note">Votre validation prime : une nouvelle lecture d’Open Food Facts ne la remplacera pas.</p>
+            {% endif %}
+        {% else %}
+            <p class="allergenes-note">Ajoutez un code-barres depuis « Modifier » pour lire la fiche Open Food Facts, ou déclarez les allergènes ci-dessous.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel form-panel allergenes-fiche" aria-labelledby="titre-validation">
+        <h2 id="titre-validation">Valider la liste</h2>
+        <form method="post" action="{{ path('admin_ingredients_allergenes_valider', {id: ingredient.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('allergenes_' ~ ingredient.id) }}">
+            <fieldset class="allergenes-grille">
+                <legend class="allergenes-note">Cochez tous les allergènes présents. Valider sans rien cocher confirme que l’ingrédient n’en contient aucun.</legend>
+                {% for allergene in allergenes %}
+                    <label><input type="checkbox" name="allergenes[]" value="{{ allergene.value }}"{% if allergene in ingredient.allergenes %} checked{% endif %}> {{ allergene.libelle }}</label>
+                {% endfor %}
+            </fieldset>
+            <div class="actions gestion-validation">
+                <button class="button" type="submit">{{ ui.icone('enregistrer') }} Valider cette liste</button>
+            </div>
+        </form>
+    </section>
+{% endblock %}

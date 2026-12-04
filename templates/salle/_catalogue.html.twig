@@ -49,6 +49,18 @@
                     {% if not fiche.raison %}
                         <span class="status-badge" data-status="{{ fiche.etat != 'Disponible' ? 'en-attente' : 'disponible' }}">{{ fiche.etat }}</span>
                     {% endif %}
+                    {% set resume = fiche.allergenes %}
+                    <p class="catalogue-allergenes" data-allergenes-complets="{{ resume.estComplet ? 'oui' : 'non' }}">
+                        {% if resume.allergenes is not empty %}
+                            <span>{{ fiche.menu ? 'Peut contenir' : 'Allergènes' }} :</span>
+                            {% for libelle in resume.libelles %}<span class="catalogue-allergene">{{ libelle }}</span>{% endfor %}
+                        {% elseif resume.estComplet %}
+                            <span>Sans allergène déclaré</span>
+                        {% endif %}
+                        {% if not resume.estComplet %}
+                            <span class="status-badge" data-status="en-attente" title="Information non vérifiée pour : {{ resume.ingredientsAVerifier|join(', ') }}">Allergènes à vérifier</span>
+                        {% endif %}
+                    </p>
                     {% if fiche.menu %}
                         <details><summary>Composition</summary><ul>
                             {% for item in fiche.article.composition %}

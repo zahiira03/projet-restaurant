@@ -14,6 +14,7 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 final class IngredientType extends AbstractType
 {
@@ -44,6 +45,17 @@ final class IngredientType extends AbstractType
                     pattern: ArticleStock::FORMAT_SEUIL,
                     message: 'Saisissez une quantité positive ou nulle avec au plus trois décimales et un point comme séparateur.',
                 )],
+            ])
+            ->add('codeBarre', TextType::class, [
+                'label' => 'Code-barres du produit acheté',
+                'help' => 'EAN-13, EAN-8, UPC ou GTIN-14, pour lire les allergènes sur Open Food Facts. Vide pour un produit frais.',
+                'required' => false,
+                'attr' => ['inputmode' => 'numeric', 'autocomplete' => 'off'],
+                'constraints' => [new Assert\Callback(static function (?string $code, ExecutionContextInterface $context): void {
+                    if ($code !== null && trim($code) !== '' && !ArticleStock::estCodeBarreValide(trim($code))) {
+                        $context->addViolation('Ce code-barres est invalide : vérifiez le nombre de chiffres et la clé de contrôle.');
+                    }
+                })],
             ])
             ->add('uniteReference', EnumType::class, [
                 'class' => UniteReference::class,
